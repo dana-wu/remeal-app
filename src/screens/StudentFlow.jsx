@@ -1,0 +1,335 @@
+import { useEffect, useState } from 'react';
+import { useApp, counts, addMin } from '../store.jsx';
+import { BUILDINGS } from '../data.js';
+import { Screen, Header, Btn, Card, Pill, Icon, Logo, Food, Globe, StudentTabs, Row, Banner, KV, QR, Sheet, StatusBar } from '../ui.jsx';
+
+export function Welcome() {
+  const { nav, t, dispatch } = useApp();
+  return (
+    <Screen bg="linear-gradient(180deg,#DDF4EF 0%,#F7FAF9 60%)">
+      <div className="between"><span /><button className="chip" onClick={() => dispatch({ type: 'lang' })}>{t('中文 / EN', 'EN / 中文')}</button></div>
+      <div style={{ textAlign: 'center', marginTop: 40 }}><Logo s={150} /></div>
+      <div style={{ textAlign: 'center' }}>
+        <div style={{ fontSize: 44, fontWeight: 800, color: 'var(--p)' }}>re:meal</div>
+        <div className="h2" style={{ marginTop: 4 }}>{t('Give food a second life.', '讓食物有第二次生命。')}</div>
+        <p className="muted">{t('Rescue surplus food from NCCU events. Share more, waste less.', '拯救政大活動的剩餘食物。多分享，少浪費。')}</p>
+      </div>
+      <Card><Row icon="food" title={t('Find free meals on campus', '在校園找免費餐點')} sub={t('Reserve, collect and make an impact.', '預約、領取，一起做出改變。')} /></Card>
+      <div style={{ flex: 1 }} />
+      <Btn onClick={() => nav('login')}>{t('Get started', '開始使用')}</Btn>
+      <Btn kind="secondary" onClick={() => nav('eligibility')}>{t('Event organizer', '我是活動主辦方')}</Btn>
+    </Screen>
+  );
+}
+
+export function Login() {
+  const { nav, reset, t, dispatch, state } = useApp();
+  return (
+    <Screen>
+      <Header title="" />
+      <div className="h3" style={{ color: 'var(--p)' }}>Re:meal</div>
+      <div className="big-title">{t('Log in', '登入')}</div>
+      <p className="muted">{t('Use your NCCU account to access your reservations.', '使用政大帳號登入，查看你的預約。')}</p>
+      <Btn onClick={() => { if (state.verified) { dispatch({ type: 'role', role: 'student' }); reset('home'); } else nav('verify'); }}>{t('Log in with NCCU mail', '使用政大信箱登入')}</Btn>
+      <Btn kind="secondary" onClick={() => nav('verify')}>{t('Create an account', '建立帳號')}</Btn>
+    </Screen>
+  );
+}
+
+export function Verify() {
+  const { nav, t, state, dispatch } = useApp();
+  const [tab, setTab] = useState('student');
+  return (
+    <Screen bottom={<Btn onClick={() => nav('rules')}>{t('Continue', '繼續')}</Btn>}>
+      <Header title="" />
+      <div className="rowflex"><Logo s={44} /><div><div className="muted small">re:meal · NCCU</div><div className="h2">{t('Verify your identity', '驗證你的身分')}</div></div></div>
+      <p className="muted">{t('re:meal is open to NCCU students, faculty and staff only.', 're:meal 僅開放政大學生與教職員使用。')}</p>
+      <div className="seg">{[['student', t('Student', '學生')], ['staff', t('Faculty / Staff', '教職員')]].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <label className="field">{t('NCCU email', '政大信箱')}<div className="search" style={{ color: 'var(--ink)' }}><Icon n="bell" s={16} />student@nccu.edu.tw<span style={{ flex: 1 }} /><Pill icon="check">{t('Verified', '已驗證')}</Pill></div></label>
+      <label className="field">{t('Student ID', '學號')}<div className="search" style={{ color: 'var(--ink)' }}><Icon n="user" s={16} />113000001<span style={{ flex: 1 }} /><span className="small">{t('Linked via NCCU SSO', '已連結政大 SSO')}</span></div></label>
+      <Card>
+        <Row icon="access" title={t('Accessibility support', '無障礙支援')} sub={t('Extended pickup time', '延長取餐時間')} right={<span className={'toggle' + (state.accessibility ? ' on' : '')} onClick={() => dispatch({ type: 'accessibility' })}><span /></span>} />
+        {state.accessibility && <>
+          <KV k={t('Extra pickup time', '額外取餐時間')} v={t('+5 min / reservation', '每次預約 +5 分鐘')} />
+          <KV k={t('Verified by', '認證單位')} v={t('Resource Room for Students with Disabilities', '身心障礙學生資源教室')} />
+          <div className="between"><span className="muted">{t('Status', '狀態')}</span><Pill icon="check">{t('Approved', '已核准')}</Pill></div>
+        </>}
+      </Card>
+      <p className="muted small">{t('Your disability status is private. Organizers only see extended time.', '你的身心狀況會保密，主辦方只會看到延長時間。')}</p>
+    </Screen>
+  );
+}
+
+export function Rules() {
+  const { reset, t, dispatch } = useApp();
+  const items = [
+    [t('Reserve or join the waitlist', '預約或加入候補'), t('Choose a meal and check the allergens and pickup location. If it’s full, join the waitlist. You can leave it anytime.', '選擇餐點並確認過敏原與取餐地點。額滿時可以加入候補，隨時都能退出。')],
+    [t('Collect your meal on time', '準時取餐'), t('Show your QR code before the deadline on your pickup pass. Approved accessibility support adds 5 minutes.', '在取餐期限前出示取餐證上的 QR code。通過無障礙認證可多 5 分鐘。')],
+    [t('Cancel freely within 5 minutes', '5 分鐘內可免費取消'), t('After 5 minutes, late cancellations are limited to 2 per semester.', '超過 5 分鐘後，逾時取消每學期最多 2 次。')],
+  ];
+  return (
+    <Screen bottom={<Btn onClick={() => { dispatch({ type: 'role', role: 'student', verified: true }); reset('home'); }}>{t('Browse meals', '瀏覽餐點')}</Btn>}>
+      <Header title={t('How it works', '使用方式')} />
+      <div className="h2" style={{ fontSize: 24 }}>{t('Before you reserve', '預約前須知')}</div>
+      {items.map(([a, b]) => <Card key={a}><div className="h3">{a}</div><div className="muted">{b}</div></Card>)}
+    </Screen>
+  );
+}
+
+export function MealCard({ l, onOpen }) {
+  const { L, t } = useApp(); const c = counts(l); const full = c.available === 0;
+  return (
+    <Card onClick={onOpen} style={{ padding: 0, overflow: 'hidden' }}>
+      <Food k={l.img} h={150} r={0} />
+      <div style={{ padding: '4px 16px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div className="between"><div className="h3" style={{ fontSize: 17 }}>{L(l.event)}</div>{full ? <Pill tone="red">{t(`Full · ${l.waitlist} waiting`, `已額滿 · ${l.waitlist} 人候補`)}</Pill> : <Pill>{t(`${c.available} left`, `剩 ${c.available} 份`)}</Pill>}</div>
+        <div className="muted">{L(l.org)} · {L(l.meal)}</div>
+        <div className="between"><div className="muted rowflex" style={{ gap: 4 }}><Icon n="pin" s={14} />{L(BUILDINGS[l.building].short)} · <Icon n="clock" s={14} />{t(`Book by ${l.bookBy}`, `${l.bookBy} 前預約`)}</div></div>
+      </div>
+    </Card>
+  );
+}
+
+export function Home() {
+  const { state, nav, t, L } = useApp();
+  const [q, setQ] = useState(''); const [f, setF] = useState('all');
+  const b = state.booking && state.booking.status === 'reserved' ? state.booking : null;
+  const done = state.booking && state.booking.status === 'collected' ? state.booking : null;
+  const list = state.order.map(id => state.listings[id]).filter(l => !l.ended)
+    .filter(l => f === 'all' || (f === 'veg' ? l.veg : true))
+    .filter(l => !q || [L(l.event), L(l.meal), L(BUILDINGS[l.building].name)].join(' ').toLowerCase().includes(q.toLowerCase()));
+  return (
+    <Screen tabs={<StudentTabs active="home" />}>
+      <div className="between">
+        <div className="rowflex" style={{ gap: 6 }}><Logo s={30} /><b style={{ fontSize: 22, color: 'var(--p)' }}>re:meal</b></div>
+        <div className="rowflex" style={{ gap: 8 }}><span className="chip">NCCU</span><Globe /><button className="icon-btn" aria-label="Settings" onClick={() => nav('settings')}><Icon n="gear" s={18} /></button></div>
+      </div>
+      {done && <div className="banner dark" style={{ cursor: 'pointer' }} onClick={() => nav('pass')}><Icon n="check" s={18} /><b className="grow">{t(`Meal collected at ${done.collectedAt}`, `已於 ${done.collectedAt} 領取餐點`)}</b><span>{t('View record', '查看紀錄')} ›</span></div>}
+      {b && <div className="banner acc tap" style={{ cursor: 'pointer' }} onClick={() => nav('pass')}><Icon n="cal" s={18} /><b className="grow">{t(`Pickup today by ${b.pickupBy}`, `今天 ${b.pickupBy} 前取餐`)}</b><span>{t('View pass', '查看取餐證')} ›</span></div>}
+      <div className="search"><Icon n="search" s={18} /><input value={q} onChange={e => setQ(e.target.value)} placeholder={t('Search meals or buildings', '搜尋餐點或大樓')} /></div>
+      <Card className="mint" onClick={() => nav('impact')}><Row icon="leaf" title={t('Share campus meals, reduce food waste', '分享校園餐點，減少食物浪費')} sub={t(`You avoided ${state.impact.kg} kg CO₂e this semester`, `本學期已減少 ${state.impact.kg} kg CO₂e`)} onClick={() => nav('impact')} /></Card>
+      <div className="chips">{[['all', t('All', '全部')], ['meal', t('Meals', '餐點')], ['veg', t('Vegetarian', '素食')]].map(([k, l]) => <button key={k} className={'chip' + (f === k ? ' on' : '')} onClick={() => setF(k)}>{l}</button>)}</div>
+      <Card className="mint" onClick={() => nav('map')}><Row icon="map" title={t('Explore campus map', '探索校園地圖')} sub={t('Find meals by building, downhill or uphill', '依大樓找餐點，山下山上都可查')} onClick={() => nav('map')} /></Card>
+      <div className="between"><div className="h2">{t('Available now', '目前可領取')}</div><span className="muted">{t(`${list.length} listings`, `${list.length} 個活動`)}</span></div>
+      {list.map(l => <MealCard key={l.id} l={l} onOpen={() => nav('meal', { id: l.id })} />)}
+      {!list.length && <div className="empty"><div className="circle"><Icon n="search" /></div><div className="muted">{t('No meals match your search.', '沒有符合的餐點。')}</div></div>}
+    </Screen>
+  );
+}
+
+export function Meal({ params }) {
+  const { state, nav, t, L } = useApp(); const l = state.listings[params.id]; const c = counts(l); const full = c.available === 0;
+  const myB = state.booking && state.booking.status === 'reserved' ? state.booking : null;
+  const onWait = state.waitlist && state.waitlist.status === 'waiting' && state.waitlist.listingId === l.id;
+  const bld = BUILDINGS[l.building];
+  let bottom;
+  if (myB && myB.listingId === l.id) bottom = <Btn icon="qr" onClick={() => nav('pass')}>{t('View pickup pass', '查看取餐證')}</Btn>;
+  else if (full) bottom = <>{onWait ? <Btn onClick={() => nav('waitStatus')}>{t('View waitlist status', '查看候補狀態')}</Btn> : <Btn onClick={() => nav('joinWait', { id: l.id })}>{t('Join waitlist', '加入候補')}</Btn>}<div className="muted small" style={{ textAlign: 'center' }}>{t('No meal is reserved while you are on the waitlist.', '候補期間不會保留餐點給你。')}</div></>;
+  else if (myB) bottom = <><div className="muted small" style={{ textAlign: 'center' }}>{t('You already have a reservation. Collect or cancel it first.', '你已經有一筆預約，請先取餐或取消。')}</div><Btn kind="secondary" onClick={() => nav('pass')}>{t('View my pickup pass', '查看我的取餐證')}</Btn></>;
+  else bottom = <Btn onClick={() => nav('review', { id: l.id })}>{t('Review booking', '確認預約內容')}</Btn>;
+  return (
+    <Screen bottom={bottom}>
+      <Header title={t('Meal details', '餐點詳情')} />
+      <Food k={l.img} h={170} />
+      <Card><div className="h2" style={{ fontSize: 22 }}>{L(l.event)}</div><div className="muted rowflex" style={{ gap: 4 }}>{t('Organizer', '主辦單位')}: {L(l.org)} <Icon n="check" s={14} c="#2D605B" /></div></Card>
+      <Card>
+        <div className="h3">{t('Pickup location & time', '取餐地點與時間')}</div>
+        <Row icon="pin" title={L(bld.short)} right={<button className="btn link" onClick={() => nav('pickupLocation', { id: l.id })}>{t('View location', '查看位置')}</button>} />
+        <Row icon="clock" title={t(`Book by ${l.bookBy}`, `${l.bookBy} 前預約`)} sub={t('Pick up within 15 min of your arrival time', '請於預計抵達時間後 15 分鐘內取餐')} />
+        {state.accessibility && <Row icon="access" title={t('+5 min extended pickup time', '延長取餐時間 +5 分鐘')} sub={t('Applied to your account', '已套用至你的帳號')} />}
+      </Card>
+      <div className="h3">{t('Choose a meal', '選擇餐點')}</div>
+      <Card style={{ borderColor: 'var(--p)', borderWidth: 2 }}>
+        <div className="rowflex"><Food k={l.img} h={48} r={10} style={{ width: 48 }} /><div className="grow"><b>{L(l.meal)}</b><div className="muted small">{L(l.allergens)}</div></div>
+          {full ? <Pill tone="red">{t(`Full · ${l.waitlist} waiting`, `已額滿 · ${l.waitlist} 人候補`)}</Pill> : <Pill>{t(`${c.available} of ${l.total} left`, `剩 ${c.available} / ${l.total}`)}</Pill>}</div>
+      </Card>
+      <KV k={t('Allergens', '過敏原')} v={L(l.allergens)} />
+      <KV k={t('Storage', '保存方式')} v={L(l.storage)} />
+    </Screen>
+  );
+}
+
+const ARRIVALS = ['18:00', '18:05', '18:10', '18:15', '18:20'];
+export function Review({ params }) {
+  const { state, nav, replace, t, L, dispatch } = useApp(); const l = state.listings[params.id];
+  const [arrive, setArrive] = useState('18:15');
+  const latest = addMin(l.bookBy, -10); const options = l.bookBy === '18:30' ? ARRIVALS : [addMin(l.bookBy, -30), addMin(l.bookBy, -20), latest];
+  const a = options.includes(arrive) ? arrive : options[options.length - 1];
+  const pickupBy = addMin(a, 15 + (state.accessibility ? 5 : 0));
+  const left = 2 - state.lateCancels;
+  return (
+    <Screen bottom={<><Btn onClick={() => { dispatch({ type: 'book', id: l.id, arrive: a }); replace('pass'); }}>{t('Confirm booking', '確認預約')}</Btn><button className="btn link" onClick={() => nav('meal', { id: l.id })}>{t('Change meal or time', '更改餐點或時間')}</button></>}>
+      <Header title={t('Review booking', '確認預約內容')} />
+      <Card>
+        <div className="rowflex"><Food k={l.img} h={56} r={12} style={{ width: 56 }} /><div><b>{L(l.meal)} × 1</b><div className="muted small">{L(l.event)}</div><div className="muted small">{L(l.org)}</div></div></div>
+        <KV k={t('Pickup location', '取餐地點')} v={L(BUILDINGS[l.building].short)} />
+        <div className="field">{t('Estimated arrival', '預計抵達')}<div className="chips">{options.map(o => <button key={o} className={'chip' + (o === a ? ' on' : '')} onClick={() => setArrive(o)}>{o}</button>)}</div></div>
+        <KV k={t('Pick up by', '取餐期限')} v={pickupBy} />
+        {state.accessibility && <div className="small" style={{ color: 'var(--accD)', textAlign: 'right' }}>{t('Includes +5 min extended time', '含延長 5 分鐘')}</div>}
+        <KV k={t('Allergens', '過敏原')} v={L(l.allergens)} />
+      </Card>
+      <Card>
+        <div className="h3">{t('Cancellation policy', '取消規定')}</div>
+        <div className="muted">✓ {t('Free cancellation within 5 min of booking.', '預約後 5 分鐘內可免費取消。')}</div>
+        <div className="muted">ⓘ {t('After 5 min, a cancellation counts toward your limit (max 2 per semester).', '超過 5 分鐘取消會計入次數（每學期最多 2 次）。')}</div>
+        <Banner tone="acc" icon="info" title={t(`You have ${left} of 2 late cancellations left this semester.`, `本學期還剩 ${left} / 2 次逾時取消。`)} />
+      </Card>
+      <Banner icon="scan" title={t('At pickup, the organizer scans your QR code to confirm collection.', '取餐時，主辦方會掃描你的 QR code 確認領取。')} />
+    </Screen>
+  );
+}
+
+function useCountdown(deadline) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
+  const ms = Math.max(0, (deadline || 0) - now); const m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60;
+  return { text: `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`, expired: ms === 0 };
+}
+
+export function Pass() {
+  const { state, nav, replace, back, t, L, dispatch } = useApp();
+  const b = state.booking; const [sheet, setSheet] = useState(false);
+  const cd = useCountdown(b && b.deadline);
+  useEffect(() => { if (b && b.status === 'collected' && !b.seen) replace('collectedMoment'); }, [b && b.status]);
+  if (!b || b.status === 'cancelled') return <NoPass />;
+  const l = state.listings[b.listingId]; const bld = BUILDINGS[l.building];
+  if (b.status === 'reserved' && cd.expired) return <Expired l={l} b={b} />;
+  if (b.status === 'collected') return <Record />;
+  const late = Date.now() - b.bookedAt > 5 * 60 * 1000;
+  return (
+    <Screen>
+      <Header title={t('Pickup pass', '取餐證')} />
+      <Banner icon="check" title={t('Reserved — 1 meal held for you', '已預約 — 已為你保留 1 份餐點')} />
+      <Card>
+        <div className="between" style={{ alignItems: 'flex-start' }}>
+          <div><div className="muted">{t('Pick up by', '取餐期限')}</div><div style={{ fontSize: 34, fontWeight: 800 }}>{b.pickupBy}</div></div>
+          <div style={{ borderLeft: '1px solid var(--line)', paddingLeft: 16 }}><div className="muted">{t('Time left to pick up', '取餐剩餘時間')}</div><div style={{ fontSize: 34, fontWeight: 800 }}>{cd.text}</div><div className="muted small">min : sec</div></div>
+        </div>
+        {state.accessibility && <Pill tone="acc" icon="access">{t('+5 min extended time included', '已含延長 5 分鐘')}</Pill>}
+      </Card>
+      <Card><div className="rowflex"><QR code={b.code} size={120} /><div><div className="muted small">{t('Backup pickup code', '備用取餐碼')}</div><div className="pill mint" style={{ fontSize: 15, margin: '6px 0' }}>{b.code}</div><div className="muted small">{t('Show the QR code or tell this code to the organizer.', '出示 QR code，或告訴主辦方這組號碼。')}</div></div></div>
+        <div className="pill gray"><span className="dot" style={{ background: '#3FB37F' }} />{t('Live · updates when the organizer scans', '即時連線中 · 主辦方掃描後會自動更新')}</div></Card>
+      <Card>
+        <Row icon="food" title={`${L(l.meal)} × 1`} />
+        <Row icon="cal" title={L(l.event)} />
+        <Row icon="pin" title={L(bld.short)} right={<button className="btn link" onClick={() => nav('pickupLocation', { id: l.id })}>{t('View location', '查看位置')}</button>} />
+        <Row icon="check" title={t('Organizer', '主辦單位') + ': ' + L(l.org)} />
+      </Card>
+      <Banner icon="info" title={t('Collection is confirmed only when the organizer scans your code.', '主辦方掃描你的取餐碼後才算完成領取。')} />
+      <Btn icon="cal" onClick={() => nav('bookings')}>{t('Go to My bookings', '前往我的預約')}</Btn>
+      <div style={{ textAlign: 'center' }}><button className="btn link red" onClick={() => setSheet(true)}>{t('Cancel booking', '取消預約')}</button>
+        <div className="muted small">{late ? t('Cancelling now counts toward your limit', '現在取消會計入取消次數') : t('Free cancellation for the first 5 minutes', '預約後 5 分鐘內取消不計次')}</div></div>
+      {sheet && <Sheet onClose={() => setSheet(false)}>
+        <div className="h2">{t('Cancel this booking?', '要取消這筆預約嗎？')}</div>
+        <Card><div className="rowflex"><Food k={l.img} h={44} r={10} style={{ width: 44 }} /><div><b>{L(l.meal)} × 1</b><div className="muted small">{t(`Pick up by ${b.pickupBy}`, `${b.pickupBy} 前取餐`)} · {L(bld.short)}</div></div></div></Card>
+        {late ? <Banner tone="red" icon="alert" title={t('This cancellation counts toward your limit', '這次取消會計入次數')}>{t(`After cancelling: ${state.lateCancels + 1} of 2 late cancellations used this semester.`, `取消後：本學期已使用 ${state.lateCancels + 1} / 2 次逾時取消。`)}</Banner>
+          : <Banner icon="check" title={t('Free cancellation', '免費取消')}>{t('You booked less than 5 minutes ago, so this won’t count.', '預約未滿 5 分鐘，不會計入次數。')}</Banner>}
+        <div className="muted small">{t('Your reserved meal will become available to others.', '你保留的餐點會開放給其他人。')}</div>
+        <Btn onClick={() => setSheet(false)}>{t('Keep booking', '保留預約')}</Btn>
+        <Btn kind="danger" onClick={() => { dispatch({ type: 'cancel' }); setSheet(false); nav('bookings', { cancelled: true }); }}>{t('Confirm cancellation', '確認取消')}</Btn>
+      </Sheet>}
+    </Screen>
+  );
+}
+
+function NoPass() {
+  const { reset, t } = useApp();
+  return <Screen><Header title={t('Pickup pass', '取餐證')} /><div className="empty"><div className="circle"><Icon n="qr" /></div><b>{t('No active pickup pass', '目前沒有取餐證')}</b><Btn kind="soft" small onClick={() => reset('home')}>{t('Browse meals', '瀏覽餐點')}</Btn></div></Screen>;
+}
+
+function Expired({ l, b }) {
+  const { reset, nav, t, L, dispatch } = useApp();
+  return (
+    <Screen bottom={<><Btn onClick={() => { dispatch({ type: 'clearBooking' }); reset('home'); }}>{t('Browse other meals', '查看其他剩食')}</Btn><Btn kind="secondary" onClick={() => nav('bookings')}>{t('Go to My bookings', '前往我的預約')}</Btn></>}>
+      <Header title={t('Pickup pass', '取餐證')} />
+      <Banner tone="acc" icon="clock" title={t('Expired — your spot went to another student', '已逾時 — 名額已釋出給其他同學')} />
+      <Card><div className="between"><div><div className="muted">{t('Pick up by', '取餐期限')}</div><div style={{ fontSize: 30, fontWeight: 800, textDecoration: 'line-through', color: 'var(--mut2)' }}>{b.pickupBy}</div></div><div><div className="muted">{t('Status', '目前狀態')}</div><div style={{ fontSize: 28, fontWeight: 800, color: 'var(--accD)' }}>{t('Released', '已釋出')}</div></div></div></Card>
+      <Card><div className="rowflex"><div className="food-ph" style={{ width: 88, height: 88, borderRadius: 12 }}><Icon n="xcircle" s={28} c="#5B6F6B" /></div><div><div className="muted small">{t('Backup pickup code', '備用取餐碼')}</div><div style={{ textDecoration: 'line-through', fontWeight: 700 }}>{b.code}</div><div className="muted small">{t('This code can no longer be checked in.', '此取餐碼已無法核銷。')}</div></div></div></Card>
+      <Card><Row icon="food" title={`${L(l.meal)} × 1`} /><Row icon="cal" title={L(l.event)} /></Card>
+      <Banner tone="red" icon="alert" title={t('This counts as 1 no-show (1 of 3). After 3, booking is paused for 7 days.', '這次未領取已計入爽約 1 次（累計 1 / 3）。累計 3 次將暫停預約 7 天。')} />
+    </Screen>
+  );
+}
+
+export function CollectedMoment() {
+  const { state, replace, t, L, dispatch } = useApp(); const b = state.booking; const l = b && state.listings[b.listingId];
+  useEffect(() => { dispatch({ type: 'seenCollected' }); navigator.vibrate && navigator.vibrate(120); const i = setTimeout(() => replace('pass'), 2200); return () => clearTimeout(i); }, []);
+  if (!l) return null;
+  return (
+    <div className="screen collected" onClick={() => replace('pass')}>
+      <StatusBar dark />
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 }}>
+        <div className="check-big"><div><Icon n="check" s={48} c="#2D605B" w={3} /></div></div>
+        <div style={{ fontSize: 34, fontWeight: 800 }}>{t('Collected!', '已領取！')}</div>
+        <div style={{ opacity: .85 }}>{b.collectedAt} · {t(`checked in by ${L(l.org)}`, `由主辦方 ${L(l.org)} 核銷`)}</div>
+        <div style={{ background: 'rgba(255,255,255,.14)', borderRadius: 16, padding: '14px 22px', textAlign: 'center' }}><b style={{ fontSize: 20 }}>{L(l.meal)} × 1</b><div className="small" style={{ opacity: .8 }}>{L(l.event)} · {L(BUILDINGS[l.building].short)}</div></div>
+      </div>
+      <div className="small" style={{ textAlign: 'center', paddingBottom: 40, opacity: .8 }}>{t('Showing your pickup record…', '即將顯示領取紀錄…')}</div>
+    </div>
+  );
+}
+
+export function Record() {
+  const { state, replace, t, L } = useApp(); const b = state.booking; const l = state.listings[b.listingId];
+  return (
+    <Screen bottom={<Btn onClick={() => replace('mealCollected')}>{t('Done', '完成')}</Btn>}>
+      <Header title={t('Pickup pass', '取餐證')} />
+      <div className="banner dark"><Icon n="check" s={18} /><b>{t(`Collected — today ${b.collectedAt}`, `已領取 — 今天 ${b.collectedAt}`)}</b></div>
+      <Card>
+        <div style={{ alignSelf: 'center', width: 130, height: 130, border: '2px dashed var(--p)', borderRadius: 18, background: 'var(--mint2)', display: 'grid', placeItems: 'center', color: 'var(--p)', fontWeight: 700 }}><div style={{ textAlign: 'center' }}><Icon n="check" s={34} /><div>{t('Checked in', '已核銷')}</div></div></div>
+        <KV k={t('Collected at', '領取時間')} v={t(`Today ${b.collectedAt}`, `今天 ${b.collectedAt}`)} />
+        <KV k={t('Checked in by', '核銷單位')} v={L(l.org)} />
+        <KV k={t('Item', '品項')} v={`${L(l.meal)} × 1`} />
+        <KV k={t('Pickup code', '取餐碼')} v={b.code} />
+      </Card>
+      <Card className="mint"><Row icon="leaf" title={t('You rescued 1 meal', '你救下了 1 份剩食')} sub={t(`${state.impact.meals} meals this semester`, `本學期累計 ${state.impact.meals} 份`)} /></Card>
+    </Screen>
+  );
+}
+
+export function MealCollected() {
+  const { state, reset, nav, t, dispatch } = useApp();
+  const finish = to => { dispatch({ type: 'finishCollected' }); reset(to); };
+  return (
+    <Screen bottom={<><Btn onClick={() => { dispatch({ type: 'finishCollected' }); reset('home'); nav('impact'); }}>{t('View impact', '查看我的影響力')}</Btn><Btn kind="secondary" onClick={() => finish('home')}>{t('Explore more meals', '探索更多餐點')}</Btn></>}>
+      <div className="empty" style={{ marginTop: 60 }}>
+        <div className="circle" style={{ width: 84, height: 84, background: 'var(--mint)' }}><Icon n="check" s={40} w={3} /></div>
+        <div className="h2" style={{ fontSize: 26 }}>{t('You rescued a meal!', '你成功拯救了一份餐點！')}</div>
+        <div className="muted">{t('The organizer confirmed your pickup. Enjoy your meal.', '主辦方已確認你的領取，請慢用。')}</div>
+      </div>
+      <div className="stats" style={{ gridTemplateColumns: '1fr 1fr' }}><div className="stat"><div className="stat-v">+10</div><div className="stat-l">{t('eco points', '環保點數')}</div></div><div className="stat"><div className="stat-v">0.7 kg</div><div className="stat-l">{t('CO₂e avoided', '減少 CO₂e')}</div></div></div>
+    </Screen>
+  );
+}
+
+export function JoinWait({ params }) {
+  const { state, replace, t, L, dispatch } = useApp(); const l = state.listings[params.id];
+  return (
+    <Screen bottom={<Btn onClick={() => { dispatch({ type: 'joinWaitlist', id: l.id }); replace('waitStatus'); }}>{t('Join waitlist', '加入候補')}</Btn>}>
+      <Header title={t('Join waitlist', '加入候補')} />
+      <Card><div className="rowflex"><Food k={l.img} h={56} r={12} style={{ width: 56 }} /><div><b>{L(l.meal)}</b><div className="muted small">{L(l.event)}</div></div></div>
+        <KV k={t('People waiting', '目前候補人數')} v={l.waitlist} /><KV k={t('Your position', '你的順位')} v={`#${l.waitlist + 1}`} /></Card>
+      <Banner icon="bell" title={t('We’ll notify you when a portion opens.', '有餐點釋出時，我們會通知你。')}>{t('You’ll have 5 minutes to confirm. Leaving the waitlist never counts toward your limit.', '你會有 5 分鐘可以確認。退出候補不計入取消次數。')}</Banner>
+    </Screen>
+  );
+}
+
+export function WaitStatus() {
+  const { state, nav, replace, t, L, dispatch } = useApp(); const w = state.waitlist;
+  if (!w || w.status !== 'waiting') return <Screen><Header title={t('Waitlist', '候補')} /><div className="empty"><b>{t('You are not on any waitlist', '目前沒有候補中的餐點')}</b></div></Screen>;
+  const l = state.listings[w.listingId];
+  return (
+    <Screen bottom={<><Btn icon="cal" onClick={() => nav('bookings', { tab: 'waitlist' })}>{t('Go to My bookings', '前往我的預約')}</Btn><Btn kind="danger" onClick={() => { dispatch({ type: 'leaveWaitlist' }); replace('bookings', { tab: 'waitlist', left: true }); }}>{t('Leave waitlist', '退出候補')}</Btn></>}>
+      <Header title={t('Waitlist', '候補')} />
+      <Card className="mint" style={{ alignItems: 'center', textAlign: 'center' }}>
+        <div style={{ width: 88, height: 88, borderRadius: 99, background: 'var(--p)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 30, fontWeight: 800 }}>#{w.position}</div>
+        <div className="h2">{t(`You're #${w.position} in line`, `你是候補第 ${w.position} 位`)}</div><Pill tone="gray">{t('No meal reserved yet', '尚未保留餐點')}</Pill></Card>
+      <Card><div className="rowflex"><Food k={l.img} h={56} r={12} style={{ width: 56 }} /><div className="grow"><b>{L(l.meal)}</b><div className="muted small">{L(l.event)}</div><div className="muted small">{L(BUILDINGS[l.building].short)}</div></div><button className="btn link" onClick={() => nav('pickupLocation', { id: l.id })}>{t('View location', '查看位置')}</button></div>
+        <KV k={t('Allergens', '過敏原')} v={L(l.allergens)} /></Card>
+      <Card><div className="h3">{t('What happens next', '接下來的流程')}</div>
+        <div className="muted">1 · {t('We’ll notify you when a portion becomes available.', '有餐點釋出時，我們會通知你。')}</div>
+        <div className="muted">2 · {t(`Open the notification to review and book the meal. Booking closes at ${l.bookBy}.`, `打開通知即可確認並預約餐點，${l.bookBy} 截止。`)}</div>
+        <div className="muted">3 · {t('Leaving the waitlist has no penalty and does not count toward your limit.', '退出候補不會受罰，也不計入取消次數。')}</div></Card>
+    </Screen>
+  );
+}
