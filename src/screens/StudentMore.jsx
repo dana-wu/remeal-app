@@ -127,7 +127,7 @@ export function NotificationList() {
   return <>
     {perm === 'default' && <Card><Row icon="bell" title={t('Show alerts on this device', '在這台裝置顯示提醒')} sub={t('Get a pop-up when the app is in the background', 'App 在背景時跳出提醒')} right={<Btn small kind="soft" onClick={() => Notification.requestPermission().then(setPerm)}>{t('Allow', '允許')}</Btn>} /></Card>}
     <div className="h3">{t('Recent', '最近通知')}</div>
-    <Card>{state.notifications.map(n => <Row key={n.id} icon={n.kind === 'offer' ? 'bell' : n.kind === 'expired' ? 'alert' : n.kind === 'reminder' ? 'clock' : 'food'}
+    <Card>{state.notifications.map(n => <Row key={n.id} icon={n.kind === 'offer' ? 'bell' : n.kind === 'expired' || n.kind === 'ended' ? 'alert' : n.kind === 'reminder' ? 'clock' : 'food'}
       title={<>{!n.read && <span className="dot" style={{ background: 'var(--acc)', display: 'inline-block', marginRight: 6 }} />}{L({ en: n.title_en, zh: n.title_zh })}</>}
       sub={`${L({ en: n.body_en, zh: n.body_zh })} · ${md(n.created_at)} ${hm(n.created_at)}`}
       onClick={n.listing_id && state.listings[n.listing_id] ? () => nav(state.role === 'organizer' ? 'manage' : 'meal', { id: n.listing_id }) : undefined} />)}
