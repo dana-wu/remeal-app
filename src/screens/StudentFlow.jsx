@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useApp, counts, addMin } from '../store.jsx';
-import { BUILDINGS, DEPARTMENTS, hm } from '../data.js';
+import { place, DEPARTMENTS, hm } from '../data.js';
 import { supabase } from '../supabase.js';
 import { Screen, Header, Btn, Card, Pill, Icon, Logo, Food, Globe, StudentTabs, Row, Banner, KV, QR, Sheet, StatusBar } from '../ui.jsx';
 
@@ -190,7 +190,7 @@ export function MealCard({ l, onOpen }) {
       <div style={{ padding: '4px 16px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div className="between"><div className="h3" style={{ fontSize: 17 }}>{L(l.event)}</div>{full ? <Pill tone="red">{t(`Full · ${l.waitlist} waiting`, `已額滿 · ${l.waitlist} 人候補`)}</Pill> : <Pill>{t(`${c.available} left`, `剩 ${c.available} 份`)}</Pill>}</div>
         <div className="muted">{L(l.org)} · {L(l.meal)}</div>
-        <div className="between"><div className="muted rowflex" style={{ gap: 4 }}><Icon n="pin" s={14} />{L(BUILDINGS[l.building].short)} · <Icon n="clock" s={14} />{t(`Book by ${l.bookBy}`, `${l.bookBy} 前預約`)}</div></div>
+        <div className="between"><div className="muted rowflex" style={{ gap: 4 }}><Icon n="pin" s={14} />{L(place(l.building).short)} · <Icon n="clock" s={14} />{t(`Book by ${l.bookBy}`, `${l.bookBy} 前預約`)}</div></div>
       </div>
     </Card>
   );
@@ -204,7 +204,7 @@ export function Home() {
   const offer = state.waitlist && state.waitlist.offered ? state.waitlist : null;
   const list = state.order.map(id => state.listings[id]).filter(l => !l.ended && !l.closed)
     .filter(l => f === 'all' || (f === 'veg' ? l.veg : true))
-    .filter(l => !q || [L(l.event), L(l.meal), L(BUILDINGS[l.building].name)].join(' ').toLowerCase().includes(q.toLowerCase()));
+    .filter(l => !q || [L(l.event), L(l.meal), L(place(l.building).name)].join(' ').toLowerCase().includes(q.toLowerCase()));
   return (
     <Screen tabs={<StudentTabs active="home" />}>
       <div className="between">
@@ -233,7 +233,7 @@ export function Meal({ params }) {
   const myB = state.booking && state.booking.status === 'reserved' ? state.booking : null;
   const onWait = state.waitlist && state.waitlist.status === 'waiting' && state.waitlist.listingId === l.id;
   const offer = onWait && state.waitlist.offered;
-  const bld = BUILDINGS[l.building];
+  const bld = place(l.building);
   let bottom;
   if (myB && myB.listingId === l.id) bottom = <Btn icon="qr" onClick={() => nav('pass')}>{t('View pickup pass', '查看取餐證')}</Btn>;
   else if (offer && !myB) bottom = <><Btn onClick={() => nav('review', { id: l.id })}>{t('Book your portion', '預約保留給你的餐點')}</Btn><div className="muted small" style={{ textAlign: 'center' }}>{t(`Held for you until ${hm(state.waitlist.offeredUntil)}`, `為你保留到 ${hm(state.waitlist.offeredUntil)}`)}</div></>;
@@ -287,7 +287,7 @@ export function Review({ params }) {
       <Header title={t('Review booking', '確認預約內容')} />
       <Card>
         <div className="rowflex"><Food k={l.img} h={56} r={12} style={{ width: 56 }} /><div><b>{L(l.meal)} × 1</b><div className="muted small">{L(l.event)}</div><div className="muted small">{L(l.org)}</div></div></div>
-        <KV k={t('Pickup location', '取餐地點')} v={L(BUILDINGS[l.building].short)} />
+        <KV k={t('Pickup location', '取餐地點')} v={L(place(l.building).short)} />
         <div className="field">{t('Estimated arrival', '預計抵達')}<div className="chips">{options.map(o => <button key={o} className={'chip' + (o === a ? ' on' : '')} onClick={() => setArrive(o)}>{hm(o)}</button>)}</div>{!options.length && <span>{t('Booking has closed.', '已截止預約。')}</span>}</div>
         <KV k={t('Pick up by', '取餐期限')} v={pickupBy} />
         {state.accessibility && <div className="small" style={{ color: 'var(--accD)', textAlign: 'right' }}>{t('Includes +5 min extended time', '含延長 5 分鐘')}</div>}
@@ -317,7 +317,7 @@ export function Pass() {
   const cd = useCountdown(b && b.deadline);
   useEffect(() => { if (b && b.status === 'collected' && !b.seen) replace('collectedMoment'); }, [b && b.status]);
   if (!b || b.status === 'cancelled') return <NoPass />;
-  const l = state.listings[b.listingId]; if (!l) return <NoPass />; const bld = BUILDINGS[l.building];
+  const l = state.listings[b.listingId]; if (!l) return <NoPass />; const bld = place(l.building);
   if (b.status === 'expired' || (b.status === 'reserved' && cd.expired)) return <Expired l={l} b={b} />;
   if (b.status === 'collected') return <Record />;
   const late = Date.now() - b.bookedAt > 5 * 60 * 1000;
@@ -389,7 +389,7 @@ export function CollectedMoment() {
         <div className="check-big"><div><Icon n="check" s={48} c="#2D605B" w={3} /></div></div>
         <div style={{ fontSize: 34, fontWeight: 800 }}>{t('Collected!', '已領取！')}</div>
         <div style={{ opacity: .85 }}>{b.collectedAt} · {t(`checked in by ${L(l.org)}`, `由主辦方 ${L(l.org)} 核銷`)}</div>
-        <div style={{ background: 'rgba(255,255,255,.14)', borderRadius: 16, padding: '14px 22px', textAlign: 'center' }}><b style={{ fontSize: 20 }}>{L(l.meal)} × 1</b><div className="small" style={{ opacity: .8 }}>{L(l.event)} · {L(BUILDINGS[l.building].short)}</div></div>
+        <div style={{ background: 'rgba(255,255,255,.14)', borderRadius: 16, padding: '14px 22px', textAlign: 'center' }}><b style={{ fontSize: 20 }}>{L(l.meal)} × 1</b><div className="small" style={{ opacity: .8 }}>{L(l.event)} · {L(place(l.building).short)}</div></div>
       </div>
       <div className="small" style={{ textAlign: 'center', paddingBottom: 40, opacity: .8 }}>{t('Showing your pickup record…', '即將顯示領取紀錄…')}</div>
     </div>
@@ -456,7 +456,7 @@ export function WaitStatus() {
       {!w.offered && <Card className="mint" style={{ alignItems: 'center', textAlign: 'center' }}>
         <div style={{ width: 88, height: 88, borderRadius: 99, background: 'var(--p)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 30, fontWeight: 800 }}>#{w.position}</div>
         <div className="h2">{t(`You're #${w.position} in line`, `你是候補第 ${w.position} 位`)}</div><Pill tone="gray">{t('No meal reserved yet', '尚未保留餐點')}</Pill></Card>}
-      <Card><div className="rowflex"><Food k={l.img} h={56} r={12} style={{ width: 56 }} /><div className="grow"><b>{L(l.meal)}</b><div className="muted small">{L(l.event)}</div><div className="muted small">{L(BUILDINGS[l.building].short)}</div></div><button className="btn link" onClick={() => nav('pickupLocation', { id: l.id })}>{t('View location', '查看位置')}</button></div>
+      <Card><div className="rowflex"><Food k={l.img} h={56} r={12} style={{ width: 56 }} /><div className="grow"><b>{L(l.meal)}</b><div className="muted small">{L(l.event)}</div><div className="muted small">{L(place(l.building).short)}</div></div><button className="btn link" onClick={() => nav('pickupLocation', { id: l.id })}>{t('View location', '查看位置')}</button></div>
         <KV k={t('Allergens', '過敏原')} v={L(l.allergens)} /></Card>
       <Card><div className="h3">{t('What happens next', '接下來的流程')}</div>
         <div className="muted">1 · {t('We’ll notify you when a portion becomes available.', '有餐點釋出時，我們會通知你。')}</div>

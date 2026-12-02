@@ -7,6 +7,9 @@ export const BUILDINGS = {
   info: { pin: { en: 'Info Bldg', zh: '資訊大樓' }, name: { en: 'Information Building', zh: '資訊大樓' }, short: { en: 'Info Bldg · 1F', zh: '資訊大樓 1F' }, campus: 'downhill', x: 893, y: 899 },
 };
 
+// A listing's pickup place: one of BUILDINGS, or text the organizer typed (no map pin)
+export const place = k => BUILDINGS[k] || { custom: true, pin: { en: k, zh: k }, name: { en: k, zh: k }, short: { en: k, zh: k } };
+
 // ── time helpers (all times shown in Taiwan time) ──
 const TZ = 'Asia/Taipei';
 export const hm = d => (d == null ? '' : new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(d)));
