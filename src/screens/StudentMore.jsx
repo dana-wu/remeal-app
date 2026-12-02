@@ -115,7 +115,7 @@ export function Leaderboard() {
         : tab === 'students'
           ? rows.map((r, i) => <Row key={i} icon={i < 3 ? 'trophy' : 'user'} title={`${i + 1}. ${r.me ? t('You', '你') : r.name}`} sub={deptName(r.dept, lang)} right={<b style={{ color: r.me ? 'var(--p)' : undefined }}>{t(`${r.meals} meals`, `${r.meals} 份`)}</b>} />)
           : rows.map((r, i) => <Row key={r.dept} icon={i < 3 ? 'trophy' : 'users'} title={`${i + 1}. ${deptName(r.dept, lang)}`} right={<b>{t(`${r.meals} meals`, `${r.meals} 份`)}</b>} />)}</Card>
-      <div className="muted small">ⓘ {t('This semester · names are partly hidden for privacy.', '本學期統計 · 為保護隱私，姓名部分隱藏。')}</div>
+      <div className="muted small">ⓘ {t('This semester', '本學期統計')}</div>
     </Screen>
   );
 }
