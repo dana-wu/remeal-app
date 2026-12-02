@@ -12,7 +12,7 @@ export function Welcome() {
       <div className="between"><span /><button className="chip" onClick={() => dispatch({ type: 'lang' })}>{t('中文 / EN', 'EN / 中文')}</button></div>
       <div style={{ textAlign: 'center', marginTop: 40 }}><Logo s={150} /></div>
       <div style={{ textAlign: 'center' }}>
-        <div style={{ fontSize: 44, fontWeight: 800, color: 'var(--p)' }}>re:meal</div>
+        <div style={{ fontSize: 44, fontWeight: 800, color: 'var(--p)' }}>Re:meal</div>
         <div className="h2" style={{ marginTop: 4 }}>{t('Give food a second life.', '讓食物有第二次生命。')}</div>
         <p className="muted">{t('Rescue surplus food from NCCU events. Share more, waste less.', '拯救政大活動的剩餘食物。多分享，少浪費。')}</p>
       </div>
@@ -128,8 +128,8 @@ export function Verify({ params = {} }) {
   return (
     <Screen bottom={<Btn disabled={!ok} onClick={save}>{t('Continue', '繼續')}</Btn>}>
       <Header title="" />
-      <div className="rowflex"><Logo s={44} /><div><div className="muted small">re:meal · NCCU</div><div className="h2">{t('Verify your identity', '驗證你的身分')}</div></div></div>
-      <p className="muted">{t('re:meal is open to NCCU students, faculty and staff only.', 're:meal 僅開放政大學生與教職員使用。')}</p>
+      <div className="rowflex"><Logo s={44} /><div><div className="muted small">Re:meal · NCCU</div><div className="h2">{t('Verify your identity', '驗證你的身分')}</div></div></div>
+      <p className="muted">{t('Re:meal is open to NCCU students, faculty and staff only.', 'Re:meal 僅開放政大學生與教職員使用。')}</p>
       <div className="seg">{[['student', t('Student', '學生')], ['staff', t('Faculty / Staff', '教職員')]].map(([k, l]) => <button key={k} className={f.kind === k ? 'on' : ''} onClick={() => set('kind', k)}>{l}</button>)}</div>
       <label className="field">{t('NCCU email', '政大信箱')}<div className="search" style={{ color: 'var(--ink)' }}><Icon n="bell" s={16} />{state.email}<span style={{ flex: 1 }} /><Pill icon="check">{t('Verified', '已驗證')}</Pill></div></label>
       <label className="field">{t('Name', '姓名')}<input value={f.name} onChange={e => set('name', e.target.value)} autoComplete="name" /></label>
@@ -191,7 +191,7 @@ export function Home() {
   return (
     <Screen tabs={<StudentTabs active="home" />}>
       <div className="between">
-        <div className="rowflex" style={{ gap: 6 }}><Logo s={30} /><b style={{ fontSize: 22, color: 'var(--p)' }}>re:meal</b></div>
+        <div className="rowflex" style={{ gap: 6 }}><Logo s={30} /><b style={{ fontSize: 22, color: 'var(--p)' }}>Re:meal</b></div>
         <div className="rowflex" style={{ gap: 8 }}><span className="chip">NCCU</span><Globe /><button className="icon-btn" aria-label="Settings" onClick={() => nav('settings')}><Icon n="gear" s={18} /></button></div>
       </div>
       {state.booking && state.booking.status === 'expired' && <div className="banner acc tap" style={{ cursor: 'pointer' }} onClick={() => nav('pass')}><Icon n="clock" s={18} /><b className="grow">{t('Pickup missed — your spot was released', '未在期限內取餐，名額已釋出')}</b><span>{t('Details', '查看')} ›</span></div>}
