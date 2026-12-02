@@ -85,7 +85,7 @@ export function build(db, loc, ui) {
   const p = db.profile || {};
   const myOrg = db.myOrgId ? orgById[db.myOrgId] || null : null;
   return {
-    lang: loc.lang, role: loc.role, uid: db.uid, email: db.email, profile: db.profile,
+    lang: loc.lang, role: loc.role, uid: db.uid, email: db.email, hasPassword: !!db.hasPassword, profile: db.profile,
     org: myOrg, orgActive: !!myOrg && myOrg.status === 'approved' && (!myOrg.valid_until || myOrg.valid_until >= ymd(now)),
     listings, order, booking, waitlist,
     lateCancels: thisSem.filter(r => r.late_cancel).length,
@@ -130,7 +130,7 @@ export function StoreProvider({ children }) {
     const err = [p, ls, os, mem, rs, w, ns].find(x => x.error);
     if (err) { setUi(u => ({ ...u, error: err.error.message })); }
     const next = {
-      uid, email: session.user.email, profile: p.data, orgs: os.data || [], myOrgId: mem.data && mem.data[0] ? mem.data[0].org_id : null,
+      uid, email: session.user.email, hasPassword: !!(session.user.user_metadata || {}).has_password, profile: p.data, orgs: os.data || [], myOrgId: mem.data && mem.data[0] ? mem.data[0].org_id : null,
       listings: ls.data || [], reservations: rs.data || [], waitlist: w.data || null, notifications: ns.data || [],
     };
     setDb(next);

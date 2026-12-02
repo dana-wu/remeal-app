@@ -86,6 +86,18 @@ export function Login({ params = {} }) {
   );
 }
 
+// Saves the password and remembers on the account that one is set.
+// "Same as your current password" is not an error here — the password is already what the user wants.
+async function savePassword(pw) {
+  const { error } = await supabase.auth.updateUser({ password: pw, data: { has_password: true } });
+  if (!error) return null;
+  if (/different from the old password|same_password/i.test(`${error.code || ''} ${error.message || ''}`)) {
+    await supabase.auth.updateUser({ data: { has_password: true } });
+    return null;
+  }
+  return error;
+}
+
 // Set or change the password used for future logins
 export function Password({ params = {} }) {
   const { reset, back, t, dispatch } = useApp();
@@ -94,7 +106,7 @@ export function Password({ params = {} }) {
   const finish = () => (params.fromLogin ? (dispatch({ type: 'role', role: 'student' }), reset('home')) : back());
   const save = async () => {
     setBusy(true);
-    const { error } = await supabase.auth.updateUser({ password: pw });
+    const error = await savePassword(pw);
     setBusy(false);
     if (error) return dispatch({ type: 'error', msg: error.message });
     dispatch({ type: 'flash', msg: 'password' }); finish();
@@ -117,12 +129,15 @@ export function Verify({ params = {} }) {
   const [f, setF] = useState({ kind: p.kind || 'student', name: p.name || '', student_id: p.student_id || (state.email || '').split('@')[0], dept: p.dept || '' });
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
   const first = params.next !== 'settings';
+  const needPw = first && !state.hasPassword; // the password is set once; never asked again after that
   const [pw, setPw] = useState('');
-  const ok = f.name.trim() && f.dept && (f.kind === 'staff' || f.student_id.trim()) && (!first || pw.length >= 6);
+  const ok = f.name.trim() && f.dept && (f.kind === 'staff' || f.student_id.trim()) && (!needPw || pw.length >= 6);
   const save = async () => {
-    if (first) { const { error } = await supabase.auth.updateUser({ password: pw }); if (error) return dispatch({ type: 'error', msg: error.message }); }
+    // profile first, so it is never lost because of a password problem
     const r = await dispatch({ type: 'saveProfile', data: { ...f, name: f.name.trim(), student_id: f.student_id.trim() } });
-    if (r.error) return; if (!first) back(); else nav('rules', params);
+    if (r.error) return;
+    if (needPw) { const error = await savePassword(pw); if (error) return dispatch({ type: 'error', msg: error.message }); }
+    if (!first) back(); else nav('rules', params);
   };
   const acc = state.accessibilityStatus;
   return (
@@ -134,7 +149,7 @@ export function Verify({ params = {} }) {
       <label className="field">{t('NCCU email', '政大信箱')}<div className="search" style={{ color: 'var(--ink)' }}><Icon n="bell" s={16} />{state.email}<span style={{ flex: 1 }} /><Pill icon="check">{t('Verified', '已驗證')}</Pill></div></label>
       <label className="field">{t('Name', '姓名')}<input value={f.name} onChange={e => set('name', e.target.value)} autoComplete="name" /></label>
       {f.kind === 'student' && <label className="field">{t('Student ID', '學號')}<input value={f.student_id} inputMode="numeric" onChange={e => set('student_id', e.target.value)} placeholder="113xxxxxx" /></label>}
-      {first && <label className="field">{t('Set a password (at least 6 characters)', '設定密碼（至少 6 個字元）')}<input type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} /><span className="muted small">{t('Next time, log in with your email and this password.', '下次用信箱和這組密碼登入，不用再收驗證碼。')}</span></label>}
+      {needPw && <label className="field">{t('Set a password (at least 6 characters)', '設定密碼（至少 6 個字元）')}<input type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} /><span className="muted small">{t('Next time, log in with your email and this password.', '下次用信箱和這組密碼登入，不用再收驗證碼。')}</span></label>}
       <label className="field">{t('Department / unit', '系所 / 單位')}<select value={f.dept} onChange={e => set('dept', e.target.value)}><option value="">{t('Choose…', '請選擇…')}</option>{DEPARTMENTS.map(([zh, en]) => <option key={zh} value={zh}>{lang === 'zh' ? zh : en}</option>)}</select></label>
       <Card>
         <Row icon="access" title={t('Accessibility support', '無障礙支援')} sub={t('Extended pickup time', '延長取餐時間')} right={<span className={'toggle' + (acc !== 'none' ? ' on' : '')} onClick={() => dispatch({ type: 'accessibility' })}><span /></span>} />
