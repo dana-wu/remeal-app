@@ -30,9 +30,9 @@ create table public.organizations (
   id uuid primary key default gen_random_uuid(),
   name_en text not null,
   name_zh text not null,
-  faculty_name text not null,
-  faculty_email text not null,
-  status text not null default 'pending' check (status in ('pending', 'approved', 'revoked')),
+  faculty_name text,
+  faculty_email text,
+  status text not null default 'approved' check (status in ('pending', 'approved', 'revoked')),
   valid_until date,
   created_by uuid references public.profiles on delete set null,
   created_at timestamptz not null default now()
@@ -357,11 +357,10 @@ declare uid uuid := auth.uid(); oid uuid;
 begin
   if uid is null then raise exception 'NOT_SIGNED_IN'; end if;
   if exists (select 1 from org_members where user_id = uid) then raise exception 'ALREADY_IN_ORG'; end if;
-  if coalesce(trim(p->>'name_zh'), '') = '' or coalesce(trim(p->>'faculty_name'), '') = '' or coalesce(trim(p->>'faculty_email'), '') = '' then
-    raise exception 'MISSING_FIELDS';
-  end if;
-  insert into organizations (name_en, name_zh, faculty_name, faculty_email, created_by)
-  values (coalesce(nullif(trim(p->>'name_en'), ''), p->>'name_zh'), trim(p->>'name_zh'), trim(p->>'faculty_name'), trim(p->>'faculty_email'), uid)
+  if coalesce(trim(p->>'name_zh'), '') = '' then raise exception 'MISSING_FIELDS'; end if;
+  -- no review step: a new organization can publish right away (admin can still set status = 'revoked')
+  insert into organizations (name_en, name_zh, faculty_name, faculty_email, status, created_by)
+  values (coalesce(nullif(trim(p->>'name_en'), ''), trim(p->>'name_zh')), trim(p->>'name_zh'), nullif(trim(p->>'faculty_name'), ''), nullif(trim(p->>'faculty_email'), ''), 'approved', uid)
   returning id into oid;
   insert into org_members values (oid, uid);
   return oid;
@@ -486,7 +485,7 @@ begin
   if not exists (select 1 from app_config c where split_part(lower(new.email), '@', 2) = any (c.allowed_domains)) then
     raise exception 'EMAIL_DOMAIN_NOT_ALLOWED';
   end if;
-  insert into profiles (id, email) values (new.id, new.email);
+  insert into profiles (id, email, student_id) values (new.id, new.email, split_part(new.email, '@', 1));
   return new;
 end $$;
 create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();

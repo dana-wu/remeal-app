@@ -8,7 +8,7 @@ import { configured } from './supabase.js';
 import { Logo, Icon } from './ui.jsx';
 
 const ROUTES = {
-  welcome: S.Welcome, login: S.Login, verify: S.Verify, rules: S.Rules, home: S.Home, meal: S.Meal, review: S.Review,
+  welcome: S.Welcome, login: S.Login, password: S.Password, verify: S.Verify, rules: S.Rules, home: S.Home, meal: S.Meal, review: S.Review,
   pass: S.Pass, collectedMoment: S.CollectedMoment, mealCollected: S.MealCollected, joinWait: S.JoinWait, waitStatus: S.WaitStatus,
   bookings: M.Bookings, profile: M.Profile, impact: M.Impact, leaderboard: M.Leaderboard, notifications: M.Notifications, settings: M.Settings,
   map: P.MapScreen, buildingList: P.BuildingList, pickupLocation: P.PickupLocation,
