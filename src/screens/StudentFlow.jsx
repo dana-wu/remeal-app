@@ -60,7 +60,7 @@ export function Login({ params = {} }) {
     if (error) { setBusy(false); return err(t('Wrong or expired code. Try again.', '驗證碼錯誤或已過期，請再試一次。')); }
     done(true);
   };
-  const emailField = <label className="field">{t('NCCU email', '政大信箱')}<input type="email" inputMode="email" autoComplete="username" value={email} disabled={sent} onChange={e => setEmail(e.target.value)} placeholder="113xxxxxx@nccu.edu.tw" /></label>;
+  const emailField = <label className="field">{t('NCCU email', '政大信箱')}<input type="email" inputMode="email" autoComplete="username" value={email} disabled={sent} onChange={e => setEmail(e.target.value)} placeholder="113xxxxxx@g.nccu.edu.tw" /></label>;
   return (
     <Screen>
       <Header title="" />
