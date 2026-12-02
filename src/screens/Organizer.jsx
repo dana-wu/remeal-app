@@ -318,7 +318,7 @@ export function OrgProfile() {
         <Btn small kind="secondary" disabled={!email.trim()} onClick={add}>{t('Add', '新增')}</Btn></Card>
       <Card><Row icon="bell" title={t('Notifications', '通知')} sub={t('Choose what we tell you about', '選擇要接收的通知')} onClick={() => nav('orgNotifications')} />
         <Row icon="users" title={t('Student mode', '學生模式')} sub={t('Browse and book meals', '瀏覽並預約餐點')} onClick={() => { dispatch({ type: 'role', role: 'student' }); reset('home'); }} /></Card>
-      <button className="btn link red" onClick={async () => { await dispatch({ type: 'logout' }); reset('welcome'); }}>{t('Log out', '登出')}</button>
+      <button className="btn link red" onClick={async () => { const result = await dispatch({ type: 'logout' }); if (!result.error) reset('welcome'); }}>{t('Log out', '登出')}</button>
     </Screen>
   );
 }

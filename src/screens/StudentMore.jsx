@@ -74,7 +74,7 @@ export function Profile() {
       </Card>
       <Card><Row icon="users" title={t('Organizer mode', '主辦方模式')} sub={state.orgActive ? t('Switch to publish and manage listings', '切換以發布與管理活動') : t('Create your organization to publish', '建立主辦單位就能發布活動')}
         onClick={() => { if (state.orgActive) { dispatch({ type: 'role', role: 'organizer' }); reset('listings'); } else nav('eligibility'); }} /></Card>
-      <button className="btn link red" onClick={async () => { await dispatch({ type: 'logout' }); reset('welcome'); }}>{t('Log out', '登出')}</button>
+      <button className="btn link red" onClick={async () => { const result = await dispatch({ type: 'logout' }); if (!result.error) reset('welcome'); }}>{t('Log out', '登出')}</button>
     </Screen>
   );
 }
@@ -167,7 +167,7 @@ export function Settings() {
         <Row icon="user" title={t('Edit profile', '編輯個人資料')} sub={t('Name, student ID, department', '姓名、學號、系所')} onClick={() => nav('verify', { next: 'settings' })} />
         <Row icon="shield" title={t('Change password', '變更密碼')} sub={state.flash === 'password' ? t('Password saved', '密碼已儲存') : t('Log in without a code', '不用驗證碼就能登入')} onClick={() => nav('password')} /></Card>
       <Section>{t('Account', '帳號')}</Section>
-      <Card><Row icon="logout" danger title={t('Log out', '登出')} onClick={async () => { await dispatch({ type: 'logout' }); reset('welcome'); }} /></Card>
+      <Card><Row icon="logout" danger title={t('Log out', '登出')} onClick={async () => { const result = await dispatch({ type: 'logout' }); if (!result.error) reset('welcome'); }} /></Card>
       <div className="muted small">{t('Students and organizers use the same NCCU account. Switch modes from Profile.', '學生與主辦方使用同一個政大帳號，可在「我的」切換模式。')}</div>
     </Screen>
   );

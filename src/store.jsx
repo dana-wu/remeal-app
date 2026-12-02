@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useCallback, useMemo, useRef, use
 import { supabase } from './supabase.js';
 import { counts, hm, ymd, md, addMin, nowHM, semesterStart, KG_PER_MEAL } from './data.js';
 
-// Device-only settings (language, last mode, which "Collected!" screens were already shown)
+// Device-only settings, including the last sign-in email for this browser.
 const LOCAL = 'remeal-local-v2';
 const loadLocal = () => { try { return { lang: 'zh', role: 'student', seen: [], ...JSON.parse(localStorage.getItem(LOCAL) || '{}') }; } catch { return { lang: 'zh', role: 'student', seen: [] }; } };
 const saveLocal = s => { try { localStorage.setItem(LOCAL, JSON.stringify(s)); } catch { /* storage unavailable */ } };
@@ -85,7 +85,7 @@ export function build(db, loc, ui) {
   const p = db.profile || {};
   const myOrg = db.myOrgId ? orgById[db.myOrgId] || null : null;
   return {
-    lang: loc.lang, role: loc.role, uid: db.uid, email: db.email, hasPassword: !!db.hasPassword, profile: db.profile,
+    lang: loc.lang, role: loc.role, uid: db.uid, email: db.email, lastEmail: loc.lastEmail || '', hasPassword: !!db.hasPassword, profile: db.profile,
     org: myOrg, orgActive: !!myOrg && myOrg.status === 'approved' && (!myOrg.valid_until || myOrg.valid_until >= ymd(now)),
     listings, order, booking, waitlist,
     lateCancels: thisSem.filter(r => r.late_cancel).length,
@@ -109,13 +109,16 @@ export function StoreProvider({ children }) {
   const [ui, setUi] = useState({ flash: null, error: null, cancelled: null, leftWait: null });
   const [ready, setReady] = useState(false);
   const [stack, setStack] = useState([{ name: 'splash' }]);
+  const authGeneration = useRef(0);
   useEffect(() => saveLocal(loc), [loc]);
   const lang = loc.lang;
   const t = useCallback((en, zh) => (lang === 'zh' ? zh : en), [lang]);
   const L = useCallback(o => (o == null ? '' : typeof o === 'string' ? o : o[lang] || o.en || o.zh || ''), [lang]);
 
   const refresh = useCallback(async () => {
+    const generation = authGeneration.current;
     const { data: { session } } = await supabase.auth.getSession();
+    if (generation !== authGeneration.current) return EMPTY_DB;
     if (!session) { setDb(EMPTY_DB); return EMPTY_DB; }
     const uid = session.user.id; const since = semesterStart().toISOString();
     const [p, ls, os, mem, rs, w, ns] = await Promise.all([
@@ -127,6 +130,7 @@ export function StoreProvider({ children }) {
       supabase.rpc('my_waitlist'),
       supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(30),
     ]);
+    if (generation !== authGeneration.current) return EMPTY_DB;
     const err = [p, ls, os, mem, rs, w, ns].find(x => x.error);
     if (err) { setUi(u => ({ ...u, error: err.error.message })); }
     const next = {
@@ -140,7 +144,7 @@ export function StoreProvider({ children }) {
   // first load + keep in sync with auth changes
   useEffect(() => {
     let alive = true;
-    refresh().then(d => {
+    refresh().then(() => {
       if (!alive) return;
       // opening the site always starts on the Welcome screen; "Get started" goes on from there
       setStack([{ name: 'welcome' }]);
@@ -188,13 +192,20 @@ export function StoreProvider({ children }) {
       case 'flash': setUi(u => ({ ...u, flash: a.msg })); return {};
       case 'error': setUi(u => ({ ...u, error: a.msg })); return {};
       case 'seenCollected': if (s.booking) setLoc(l => ({ ...l, seen: [...l.seen.slice(-50), s.booking.id] })); return {};
-      case 'logout': await supabase.auth.signOut(); setLoc(l => ({ ...l, role: 'student' })); setDb(EMPTY_DB); return {};
+      case 'logout': {
+        const { error } = await supabase.auth.signOut({ scope: 'local' });
+        if (error) return fail(error);
+        authGeneration.current += 1;
+        setLoc(l => ({ ...l, role: 'student', lastEmail: s.email || l.lastEmail }));
+        setDb(EMPTY_DB);
+        return {};
+      }
       case 'toggle': {
         const notify = { ...s.notify, [a.key]: !s.notify[a.key] };
         setDb(d => ({ ...d, profile: { ...d.profile, notify } }));
         return call(supabase.from('profiles').update({ notify }).eq('id', s.uid));
       }
-      case 'saveProfile': return call(supabase.from('profiles').update(a.data).eq('id', s.uid));
+      case 'saveProfile': return call(supabase.from('profiles').update(a.data).eq('id', s.uid).select('id').single());
       case 'accessibility': return call(supabase.rpc('request_accessibility', { p_on: s.accessibilityStatus === 'none' }));
       case 'book': setUi(u => ({ ...u, cancelled: null })); return call(supabase.rpc('book', { p_listing: a.id, p_arrive: a.arriveAt.toISOString() }));
       case 'cancel': return call(supabase.rpc('cancel_booking'), r => setUi(u => ({ ...u, cancelled: { id: r.id, listingId: r.listing_id, code: r.code, status: 'cancelled', late: r.late_cancel } })));
