@@ -129,6 +129,19 @@ input, select { font: inherit; color: inherit; }
 .viewfinder .scanline { position: absolute; left: 20%; right: 20%; height: 2px; background: var(--acc); animation: scan 2s ease-in-out infinite alternate; top: 30%; }
 @keyframes scan { to { top: 62%; } }
 
+/* real-system additions */
+.toast { position: absolute; left: 16px; right: 16px; top: 56px; z-index: 50; display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: #14302C; color: #fff; font-size: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25); cursor: pointer; }
+.viewfinder video { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 20px; }
+.viewfinder .cam { position: absolute; inset: 0; overflow: hidden; border-radius: 20px; }
+.viewfinder #qr-reader { width: 100%; height: 100%; }
+.viewfinder #qr-shaded-region, .viewfinder #qr-reader canvas { display: none !important; }
+.viewfinder .overlay { position: relative; z-index: 2; pointer-events: none; }
+.otp { letter-spacing: 8px; text-align: center; font-size: 22px !important; font-weight: 700; }
+.photo-pick { display: flex; gap: 8px; flex-wrap: wrap; }
+.photo-pick button { padding: 0; border: 2px solid transparent; border-radius: 12px; background: none; cursor: pointer; }
+.photo-pick button.on { border-color: var(--p); }
+textarea { font: inherit; }
+
 /* phone-sized screens — kept last so it overrides the desktop rules above */
 @media (max-width: 500px) {
   .stage { padding: 0; } .phone { width: 100vw; height: 100dvh; border-radius: 0; box-shadow: none; }

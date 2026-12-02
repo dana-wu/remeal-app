@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import { ICONS } from './icons.js';
 import { useApp } from './store.jsx';
 
@@ -11,6 +12,7 @@ export const Logo = ({ s = 40 }) => <img src="./img/logo.svg" width={s} height={
 export function Food({ k, h = 140, r = 14, style }) {
   // tries .png, then .jpg, then falls back to a placeholder
   const [ext, setExt] = useState(0); const EXT = ['png', 'jpg'];
+  if (k && /^(https?:|blob:|data:)/.test(k)) return <img className="food" src={k} style={{ height: h, borderRadius: r, objectFit: 'cover', ...style }} alt="" />;
   if (!k || ext >= EXT.length) return <div className="food-ph" style={{ height: h, borderRadius: r, ...style }}><Icon n="food" s={Math.min(36, h / 3)} c="#2D605B" /></div>;
   return <img className="food" src={`./img/${k}.${EXT[ext]}`} onError={() => setExt(e => e + 1)} style={{ height: h, borderRadius: r, ...style }} alt="" />;
 }
@@ -108,17 +110,9 @@ export function OrgTabs({ active }) {
   return <nav className="tabbar">{tabs.map(([k, ic, label]) => <button key={k} className={active === k ? 'on' : ''} onClick={() => reset(k)}><span className="tab-ic"><Icon n={ic} s={20} /></span>{label}</button>)}</nav>;
 }
 
-// Deterministic QR-like pattern (visual only)
+// Real, scannable QR code of the pickup code
 export function QR({ code, size = 168 }) {
-  const n = 25; let seed = [...code].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
-  const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32);
-  const cells = [];
-  const finder = (x, y) => (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    let on;
-    if (finder(x, y)) { const fx = x % (n - 7) === x ? x : x - (n - 7), fy = y >= n - 7 ? y - (n - 7) : y; const lx = x >= n - 7 ? x - (n - 7) : fx; on = lx === 0 || lx === 6 || fy === 0 || fy === 6 || (lx >= 2 && lx <= 4 && fy >= 2 && fy <= 4); }
-    else on = rnd() > 0.52;
-    if (on) cells.push(<rect key={x + '-' + y} x={x} y={y} width="1.02" height="1.02" />);
-  }
-  return <svg width={size} height={size} viewBox={`-1 -1 ${n + 2} ${n + 2}`} fill="#14302C" shapeRendering="crispEdges" aria-label="QR code">{cells}</svg>;
+  const [svg, setSvg] = useState('');
+  useEffect(() => { QRCode.toString(code, { type: 'svg', margin: 1, color: { dark: '#14302C', light: '#ffffff' } }).then(setSvg).catch(() => setSvg('')); }, [code]);
+  return <div style={{ width: size, height: size, flex: 'none' }} aria-label="QR code" dangerouslySetInnerHTML={{ __html: svg.replace('<svg', `<svg width="${size}" height="${size}"`) }} />;
 }
