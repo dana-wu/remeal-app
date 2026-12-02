@@ -142,10 +142,8 @@ export function StoreProvider({ children }) {
     let alive = true;
     refresh().then(d => {
       if (!alive) return;
-      const done = d.profile && d.profile.name;
-      const orgOk = d.myOrgId && (d.orgs.find(o => o.id === d.myOrgId) || {}).status === 'approved';
-      // signed in through the email link but profile not filled in yet → straight to the profile form
-      setStack([{ name: !d.uid ? 'welcome' : !done ? 'verify' : loc.role === 'organizer' && orgOk ? 'listings' : 'home' }]);
+      // opening the site always starts on the Welcome screen; "Get started" goes on from there
+      setStack([{ name: 'welcome' }]);
       setReady(true);
     });
     const { data: sub } = supabase.auth.onAuthStateChange(() => { setTimeout(refresh, 0); });

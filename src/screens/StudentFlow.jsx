@@ -6,7 +6,9 @@ import { Screen, Header, Btn, Card, Pill, Icon, Logo, Food, Globe, StudentTabs, 
 
 export function Welcome() {
   const { nav, reset, t, dispatch, state } = useApp();
-  const start = () => (state.uid ? (state.profile && state.profile.name ? reset('home') : nav('verify')) : nav('login'));
+  // already logged in → straight in (organizer mode if that was last used); otherwise log in
+  const start = () => (!state.uid ? nav('login') : !(state.profile && state.profile.name) ? nav('verify')
+    : state.role === 'organizer' && state.orgActive ? reset('listings') : reset('home'));
   return (
     <Screen bg="linear-gradient(180deg,#DDF4EF 0%,#F7FAF9 60%)">
       <div className="between"><span /><button className="chip" onClick={() => dispatch({ type: 'lang' })}>{t('中文 / EN', 'EN / 中文')}</button></div>
