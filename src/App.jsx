@@ -4,6 +4,8 @@ import * as S from './screens/StudentFlow.jsx';
 import * as M from './screens/StudentMore.jsx';
 import * as P from './screens/MapScreens.jsx';
 import * as O from './screens/Organizer.jsx';
+import { configured } from './supabase.js';
+import { Logo, Icon } from './ui.jsx';
 
 const ROUTES = {
   welcome: S.Welcome, login: S.Login, verify: S.Verify, rules: S.Rules, home: S.Home, meal: S.Meal, review: S.Review,
@@ -14,13 +16,24 @@ const ROUTES = {
   editListing: O.EditListing, scan: O.Scan, scanResult: O.ScanResult, listMode: O.ListMode, orgProfile: O.OrgProfile, orgNotifications: O.OrgNotifications,
 };
 
+function Splash() {
+  return <div className="screen" style={{ display: 'grid', placeItems: 'center' }}><Logo s={90} /></div>;
+}
+
+function Toast() {
+  const { state, clearError } = useApp();
+  useEffect(() => { if (!state.error) return; const i = setTimeout(clearError, 5000); return () => clearTimeout(i); }, [state.error]);
+  if (!state.error) return null;
+  return <div className="toast" role="alert" onClick={clearError}><Icon n="alert" s={18} /><span>{state.error}</span></div>;
+}
+
 function Router() {
-  const { stack, state, dispatch, lang } = useApp();
+  const { stack, state, dispatch, lang, ready } = useApp();
   const top = stack[stack.length - 1];
-  const View = ROUTES[top.name] || S.Welcome;
+  const View = !ready || top.name === 'splash' ? Splash : ROUTES[top.name] || S.Welcome;
   useEffect(() => { document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'en'; }, [lang]);
   useEffect(() => { if (!state.flash) return; const i = setTimeout(() => dispatch({ type: 'flash', msg: null }), 4000); return () => clearTimeout(i); }, [state.flash]);
-  return <View key={stack.length + top.name} params={top.params || {}} />;
+  return <><View key={stack.length + top.name} params={top.params || {}} /><Toast /></>;
 }
 
 // On a computer the 390×844 phone is scaled down so the whole phone fits in the window.
@@ -36,8 +49,14 @@ function useFit() {
   return s;
 }
 
+function NotConfigured() {
+  return <div className="screen" style={{ padding: 24, justifyContent: 'center', gap: 12 }}><Logo s={60} /><b>Supabase is not connected yet.</b>
+    <span className="muted">Create <code>.env.local</code> with VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (see README), then restart <code>npm run dev</code>.</span></div>;
+}
+
 export default function App() {
   const s = useFit();
+  if (!configured) return <div className="stage"><div className="phone"><NotConfigured /></div></div>;
   const phone = <div className="phone" style={s ? { transform: `scale(${s})`, transformOrigin: 'top left' } : undefined}><Router /></div>;
   return (
     <StoreProvider>

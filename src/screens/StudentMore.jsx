@@ -1,14 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { supabase } from '../supabase.js';
 import { useApp } from '../store.jsx';
-import { BUILDINGS, LEADERBOARD } from '../data.js';
+import { BUILDINGS, semesterName, deptName, hm, md } from '../data.js';
 import { Screen, Header, Btn, Card, Pill, Icon, Food, Globe, StudentTabs, Row, Banner, Toggle, Segmented, Section } from '../ui.jsx';
 
 export function Bookings({ params = {} }) {
-  const { state, nav, reset, t, L } = useApp();
+  const { state, nav, reset, t, L, lang } = useApp();
   const [tab, setTab] = useState(params.tab || 'upcoming');
   const b = state.booking; const w = state.waitlist;
   const used = state.lateCancels;
-  const policy = <Card><Row icon="info" title={t(`Late cancellations · Fall 2026: ${used} of 2 used`, `逾時取消 · 2026 秋季：已用 ${used} / 2 次`)} sub={t('Free within 5 min of booking. Leaving a waitlist never counts.', '預約後 5 分鐘內取消免費；退出候補不計次。')} /></Card>;
+  const policy = <Card><Row icon="info" title={t(`Late cancellations · ${semesterName('en')}: ${used} of 2 used`, `逾時取消 · ${semesterName('zh')}：已用 ${used} / 2 次`)} sub={t('Free within 5 min of booking. Leaving a waitlist never counts.', '預約後 5 分鐘內取消免費；退出候補不計次。')} /></Card>;
   return (
     <Screen tabs={<StudentTabs active="bookings" />}>
       <div className="between"><div className="big-title">{t('My bookings', '我的預約')}</div><Globe /></div>
@@ -41,6 +42,7 @@ export function Bookings({ params = {} }) {
           : <Card><div className="empty"><div className="circle"><Icon n="hourglass" /></div><b>{t('You are not on any waitlist', '目前沒有候補中的餐點')}</b><Btn kind="soft" small onClick={() => reset('home')}>{t('Browse meals', '瀏覽餐點')}</Btn></div></Card>}
       </>}
       {tab === 'history' && <>
+        {!state.history.length && <Card><div className="empty"><div className="circle"><Icon n="leaf" /></div><b>{t('No meals rescued yet', '還沒有領取紀錄')}</b></div></Card>}
         {state.history.map(h => <Card key={h.id}><div className="rowflex"><Food k={h.img} h={52} r={12} style={{ width: 52 }} /><div className="grow"><b>{L(h.meal)}</b><div className="muted small">{L(h.event)} · {t('Collected', '已領取')} {L(h.date)}</div><div className="muted small">{t(`${h.kg} kg CO₂e avoided`, `減少 ${h.kg} kg CO₂e`)}</div></div><Pill icon="check">{t('Collected', '已領取')}</Pill></div></Card>)}
         {policy}
       </>}
@@ -48,40 +50,52 @@ export function Bookings({ params = {} }) {
   );
 }
 
+function Me() {
+  const { state, t, lang } = useApp(); const p = state.profile || {};
+  return <div className="rowflex"><div style={{ width: 52, height: 52, borderRadius: 99, background: 'var(--p)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 22, fontWeight: 700 }}>{(p.name || 'A').slice(0, 1).toUpperCase()}</div>
+    <div><b>{p.name || t('NCCU member', '政大成員')}</b><div className="muted small">{state.email}</div>{p.dept && <div className="muted small">{deptName(p.dept, lang)}{p.student_id ? ' · ' + p.student_id : ''}</div>}</div></div>;
+}
+const accPill = (state, t) => state.accessibility ? <Pill tone="acc" icon="access">{t('Extended pickup +5 min', '延長取餐 +5 分鐘')}</Pill>
+  : state.accessibilityStatus === 'pending' ? <Pill tone="acc" icon="hourglass">{t('Accessibility: under review', '無障礙支援審核中')}</Pill>
+  : <Pill tone="gray">{t('Standard pickup · 15 min', '一般取餐 · 15 分鐘')}</Pill>;
+
 export function Profile() {
   const { state, nav, reset, t, dispatch } = useApp();
   return (
     <Screen tabs={<StudentTabs active="profile" />}>
       <div className="between"><div className="big-title">{t('Profile', '我的')}</div><Globe /></div>
-      <Card><div className="rowflex"><div style={{ width: 52, height: 52, borderRadius: 99, background: 'var(--p)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 22, fontWeight: 700 }}>A</div><div><b>{t('NCCU Student', '政大學生')}</b><div className="muted small">student@nccu.edu.tw</div></div></div>
-        <div className="chips"><Pill icon="check">{t('Verified student', '已驗證學生')}</Pill>{state.accessibility ? <Pill tone="acc" icon="access">{t('Extended pickup +5 min', '延長取餐 +5 分鐘')}</Pill> : <Pill tone="gray">{t('Standard pickup · 15 min', '一般取餐 · 15 分鐘')}</Pill>}</div></Card>
+      <Card><Me />
+        <div className="chips"><Pill icon="check">{state.profile && state.profile.kind === 'staff' ? t('Verified staff', '已驗證教職員') : t('Verified student', '已驗證學生')}</Pill>{accPill(state, t)}</div></Card>
       <Card>
         <Row icon="leaf" title={t('My impact', '我的影響力')} sub={t(`${state.impact.kg} kg CO₂e avoided this semester`, `本學期減少 ${state.impact.kg} kg CO₂e`)} onClick={() => nav('impact')} />
         <Row icon="trophy" title={t('ESG leaderboard', 'ESG 排行榜')} sub={t('See how your department ranks', '看看你的系所排名')} onClick={() => nav('leaderboard')} />
         <Row icon="bell" title={t('Notifications', '通知')} sub={t('Choose what we tell you about', '選擇要接收的通知')} onClick={() => nav('notifications')} />
         <Row icon="gear" title={t('Settings', '設定')} sub={t('Language, accessibility, account', '語言、無障礙、帳號')} onClick={() => nav('settings')} />
       </Card>
-      <Card><Row icon="users" title={t('Organizer mode', '主辦方模式')} sub={t('Switch to publish and manage listings', '切換以發布與管理活動')} onClick={() => { dispatch({ type: 'role', role: 'organizer' }); reset('listings'); }} /></Card>
-      <button className="btn link red" onClick={() => { dispatch({ type: 'logout' }); reset('welcome'); }}>{t('Log out', '登出')}</button>
+      <Card><Row icon="users" title={t('Organizer mode', '主辦方模式')} sub={state.orgActive ? t('Switch to publish and manage listings', '切換以發布與管理活動') : t('Apply for publishing access', '申請發布資格')}
+        onClick={() => { if (state.orgActive) { dispatch({ type: 'role', role: 'organizer' }); reset('listings'); } else nav('eligibility'); }} /></Card>
+      <button className="btn link red" onClick={async () => { await dispatch({ type: 'logout' }); reset('welcome'); }}>{t('Log out', '登出')}</button>
     </Screen>
   );
 }
 
 export function Impact() {
   const { state, nav, t } = useApp(); const im = state.impact;
-  const max = Math.max(...im.months);
+  const max = Math.max(0.1, ...im.months);
+  const [campus, setCampus] = useState(null);
+  useEffect(() => { supabase.rpc('campus_stats').then(({ data }) => setCampus(data)); }, []);
   return (
     <Screen>
       <Header title={t('My impact', '我的影響力')} />
       <Card style={{ background: 'var(--p)', color: '#fff', border: 0 }}>
-        <div className="small" style={{ opacity: .8 }}>{t('Fall 2026', '2026 秋季')}</div>
+        <div className="small" style={{ opacity: .8 }}>{t(semesterName('en'), semesterName('zh'))}</div>
         <div><span style={{ fontSize: 40, fontWeight: 800 }}>{im.kg}</span> kg CO₂e</div>
         <div className="small" style={{ opacity: .85 }}>{t(`avoided by rescuing ${im.meals} meals`, `透過拯救 ${im.meals} 份餐點減少`)}</div>
         <div className="stats">{[[Math.round(im.kg * 5) + ' km', t('of driving avoided', '相當少開車')], [Math.round(im.meals * 0.35 * 10) / 10 + ' kg', t('food saved', '拯救的食物')], [Math.round(im.kg / 21 * 10) / 10, t('tree-years', '樹木一年吸收量')]].map(([v, l]) => <div key={l} className="stat" style={{ background: 'rgba(255,255,255,.14)', color: '#fff' }}><div className="stat-v" style={{ fontSize: 18 }}>{v}</div><div className="stat-l" style={{ color: '#DDF4EF' }}>{l}</div></div>)}</div>
       </Card>
       <Card><div className="h3">{t('CO₂e avoided by month (kg)', '每月減少的 CO₂e（kg）')}</div>
-        <div className="bars">{im.months.map((v, i) => <div key={i}><span>{v}</span><i style={{ height: (v / max) * 90 }} />{t(['Jul', 'Aug', 'Sep', 'Oct', 'Nov'][i], ['7月', '8月', '9月', '10月', '11月'][i])}</div>)}</div></Card>
-      <Card><Row icon="users" title={t('All of NCCU this semester', '本學期全政大')} sub={t('1,284 meals · 842 kg CO₂e', '1,284 份餐點 · 842 kg CO₂e')} /></Card>
+        <div className="bars">{im.months.map((v, i) => <div key={i}><span>{v}</span><i style={{ height: (v / max) * 90 }} />{t(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][im.monthLabels[i] - 1], im.monthLabels[i] + '月')}</div>)}</div></Card>
+      <Card><Row icon="users" title={t('All of NCCU this semester', '本學期全政大')} sub={campus ? t(`${campus.meals} meals · ${campus.kg} kg CO₂e`, `${campus.meals} 份餐點 · ${campus.kg} kg CO₂e`) : '…'} /></Card>
       <Btn kind="secondary" icon="trophy" onClick={() => nav('leaderboard')}>{t('ESG leaderboard', 'ESG 排行榜')}</Btn>
       <div className="muted small">ⓘ {t('Estimates assume 0.7 kg CO₂e avoided per rescued meal.', '估算基準：每份餐點約減少 0.7 kg CO₂e。')}</div>
     </Screen>
@@ -90,17 +104,35 @@ export function Impact() {
 
 export function Leaderboard() {
   const { t, lang } = useApp(); const [tab, setTab] = useState('students');
-  const zh = lang === 'zh';
+  const [d, setD] = useState(null);
+  useEffect(() => { supabase.rpc('leaderboard').then(({ data }) => setD(data || { students: [], departments: [] })); }, []);
+  const rows = d ? d[tab] : [];
   return (
     <Screen>
       <Header title={t('ESG leaderboard', 'ESG 排行榜')} />
       <Segmented value={tab} onChange={setTab} items={[['students', t('Students', '個人')], ['departments', t('Departments', '系所')]]} />
-      <Card>{tab === 'students'
-        ? LEADERBOARD.students.map(([en, z, d, dz, n], i) => <Row key={en} icon={i < 3 ? 'trophy' : 'user'} title={`${i + 1}. ${zh ? z : en}`} sub={zh ? dz : d} right={<b style={{ color: en === 'You' ? 'var(--p)' : undefined }}>{t(`${n} meals`, `${n} 份`)}</b>} />)
-        : LEADERBOARD.departments.map(([en, z, n], i) => <Row key={en} icon={i < 3 ? 'trophy' : 'users'} title={`${i + 1}. ${zh ? z : en}`} right={<b>{t(`${n} meals`, `${n} 份`)}</b>} />)}</Card>
-      <div className="muted small">ⓘ {t('Sample ranking data for this prototype.', '此為原型示意資料。')}</div>
+      <Card>{!d ? <div className="muted" style={{ textAlign: 'center' }}>…</div> : !rows.length ? <div className="muted" style={{ textAlign: 'center' }}>{t('No meals rescued yet this semester', '本學期還沒有人領取餐點')}</div>
+        : tab === 'students'
+          ? rows.map((r, i) => <Row key={i} icon={i < 3 ? 'trophy' : 'user'} title={`${i + 1}. ${r.me ? t('You', '你') : r.name}`} sub={deptName(r.dept, lang)} right={<b style={{ color: r.me ? 'var(--p)' : undefined }}>{t(`${r.meals} meals`, `${r.meals} 份`)}</b>} />)
+          : rows.map((r, i) => <Row key={r.dept} icon={i < 3 ? 'trophy' : 'users'} title={`${i + 1}. ${deptName(r.dept, lang)}`} right={<b>{t(`${r.meals} meals`, `${r.meals} 份`)}</b>} />)}</Card>
+      <div className="muted small">ⓘ {t('This semester · names are partly hidden for privacy.', '本學期統計 · 為保護隱私，姓名部分隱藏。')}</div>
     </Screen>
   );
+}
+
+export function NotificationList() {
+  const { state, nav, t, L, dispatch } = useApp();
+  useEffect(() => { if (state.notifications.some(n => !n.read)) dispatch({ type: 'readNotifications' }); }, []);
+  const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
+  return <>
+    {perm === 'default' && <Card><Row icon="bell" title={t('Show alerts on this device', '在這台裝置顯示提醒')} sub={t('Get a pop-up when the app is in the background', 'App 在背景時跳出提醒')} right={<Btn small kind="soft" onClick={() => Notification.requestPermission().then(setPerm)}>{t('Allow', '允許')}</Btn>} /></Card>}
+    <div className="h3">{t('Recent', '最近通知')}</div>
+    <Card>{state.notifications.map(n => <Row key={n.id} icon={n.kind === 'offer' ? 'bell' : n.kind === 'expired' ? 'alert' : n.kind === 'reminder' ? 'clock' : 'food'}
+      title={<>{!n.read && <span className="dot" style={{ background: 'var(--acc)', display: 'inline-block', marginRight: 6 }} />}{L({ en: n.title_en, zh: n.title_zh })}</>}
+      sub={`${L({ en: n.body_en, zh: n.body_zh })} · ${md(n.created_at)} ${hm(n.created_at)}`}
+      onClick={n.listing_id && state.listings[n.listing_id] ? () => nav(state.role === 'organizer' ? 'manage' : 'meal', { id: n.listing_id }) : undefined} />)}
+      {!state.notifications.length && <div className="muted" style={{ textAlign: 'center' }}>{t('No notifications yet', '還沒有通知')}</div>}</Card>
+  </>;
 }
 
 export function Notifications() {
@@ -115,27 +147,27 @@ export function Notifications() {
       <Section>{t('Discover food', '探索餐點')}</Section>
       <Card><Row icon="food" title={t('New food published', '新餐點發布')} sub={t('Listings in buildings near you', '你附近大樓的活動')} right={<Toggle on={n.newFood} onChange={tg('newFood')} />} /></Card>
       <Section>{t('Impact', '影響力')}</Section>
-      <Card><Row icon="leaf" title={t('Weekly impact summary', '每週影響力摘要')} sub={t('Your CO₂e saved each week', '你每週減少的 CO₂e')} right={<Toggle on={n.weekly} onChange={tg('weekly')} />} /></Card>
-      <div className="h3">{t('Recent', '最近通知')}</div>
-      <Card><Row icon="food" title={t('New: Finance Forum Lunch', '新活動：金融論壇午餐')} sub={t('24 portions · Commerce Bldg · book by 13:30', '24 份 · 商學院 · 13:30 前預約')} onClick={() => nav('meal', { id: 'finance' })} /></Card>
+      <Card><Row icon="leaf" title={t('Weekly impact summary', '每週影響力摘要')} sub={t('Your CO₂e saved each week (coming soon)', '你每週減少的 CO₂e（即將推出）')} right={<Toggle on={n.weekly} onChange={tg('weekly')} />} /></Card>
+      <NotificationList />
     </Screen>
   );
 }
 
 export function Settings() {
   const { state, dispatch, reset, t, nav } = useApp();
+  const accSub = state.accessibility ? t('Extended pickup time · approved', '延長取餐時間 · 已核准') : state.accessibilityStatus === 'pending' ? t('Extended pickup time · under review', '延長取餐時間 · 審核中') : t('Extended pickup time', '延長取餐時間');
   return (
     <Screen>
       <Header title={t('Settings', '設定')} />
-      <Card><div className="rowflex"><div style={{ width: 44, height: 44, borderRadius: 99, background: 'var(--p)', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700 }}>A</div><div><b>{t('NCCU Student', '政大學生')}</b><div className="muted small">student@nccu.edu.tw</div></div></div><Pill icon="check">{t('Signed in as student', '以學生身分登入')}</Pill></Card>
+      <Card><Me /><Pill icon="check">{state.role === 'organizer' ? t('Signed in as organizer', '以主辦方身分登入') : t('Signed in as student', '以學生身分登入')}</Pill></Card>
       <Section>{t('General', '一般')}</Section>
       <Card><Row icon="bell" title={t('Notifications', '通知')} sub={t('Choose what we tell you about', '選擇要接收的通知')} onClick={() => nav('notifications')} />
         <Row icon="globe" title={t('Language', '語言')} sub={t('English', '繁體中文')} right={<button className="chip" onClick={() => dispatch({ type: 'lang' })}>{t('中文', 'English')}</button>} />
-        <Row icon="access" title={t('Accessibility support', '無障礙支援')} sub={t('Extended pickup time · approved', '延長取餐時間 · 已核准')} right={<Toggle on={state.accessibility} onChange={() => dispatch({ type: 'accessibility' })} />} /></Card>
+        <Row icon="access" title={t('Accessibility support', '無障礙支援')} sub={accSub} right={<Toggle on={state.accessibilityStatus !== 'none'} onChange={() => dispatch({ type: 'accessibility' })} />} />
+        <Row icon="user" title={t('Edit profile', '編輯個人資料')} sub={t('Name, student ID, department', '姓名、學號、系所')} onClick={() => nav('verify', { next: 'settings' })} /></Card>
       <Section>{t('Account', '帳號')}</Section>
-      <Card><Row icon="logout" danger title={t('Log out', '登出')} onClick={() => { dispatch({ type: 'logout' }); reset('welcome'); }} /></Card>
-      <div className="muted small">{t('Log out to switch between student and organizer accounts.', '登出後可以切換學生與主辦方帳號。')}</div>
-      <button className="btn link" onClick={() => { if (confirm(t('Reset all demo data?', '要重設所有示範資料嗎？'))) { dispatch({ type: 'reset' }); reset('welcome'); } }}>{t('Reset demo data', '重設示範資料')}</button>
+      <Card><Row icon="logout" danger title={t('Log out', '登出')} onClick={async () => { await dispatch({ type: 'logout' }); reset('welcome'); }} /></Card>
+      <div className="muted small">{t('Students and organizers use the same NCCU account. Switch modes from Profile.', '學生與主辦方使用同一個政大帳號，可在「我的」切換模式。')}</div>
     </Screen>
   );
 }

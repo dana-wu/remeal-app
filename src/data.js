@@ -1,4 +1,3 @@
-// Seed data — mirrors the numbers used in the Figma prototype.
 // x / y = position on the 2400 × 1644 NCCU campus map images in public/img
 export const MAP_SIZE = { w: 2400, h: 1644 };
 export const BUILDINGS = {
@@ -8,62 +7,49 @@ export const BUILDINGS = {
   info: { pin: { en: 'Info Bldg', zh: '資訊大樓' }, name: { en: 'Information Building', zh: '資訊大樓' }, short: { en: 'Info Bldg · 1F', zh: '資訊大樓 1F' }, campus: 'downhill', x: 893, y: 899 },
 };
 
-const people = (letters, status, from = 0) => letters.split('').map((l, i) => ({
-  id: `${status}-${l}`, name: { en: `Student ${l}`, zh: `學生 ${l}` }, code: `RM-2611-${String(1185 + (from + i) * 377).slice(-4)}`,
-  status, arrive: ['18:20', '18:25', '18:30', '18:10', '18:15'][i % 5], extended: i === 1,
-}));
-
-export const MY_CODE = 'RM-2611-0472';
-
-export function seedState() {
-  return {
-    lang: 'zh', role: null, verified: false, accessibility: true,
-    listings: {
-      debate: {
-        id: 'debate', owner: 'debate', img: 'bento', building: 'general', veg: true,
-        event: { en: 'Autumn Debate Finals Reception', zh: '秋季辯論決賽餐會' }, org: { en: 'NCCU Debate Club', zh: '政大辯論社' },
-        meal: { en: 'Vegetarian bento', zh: '素食便當' }, allergens: { en: 'Soy · Gluten', zh: '大豆 · 麩質' },
-        total: 20, bookBy: '18:30', storage: { en: 'Keep at room temperature', zh: '常溫保存' },
-        reservations: [...people('BCDEFGHI', 'reserved'), ...people('JKLM', 'collected', 8)], waitlist: 0,
-      },
-      finance: {
-        id: 'finance', owner: 'finance', img: 'sandwich', building: 'commerce', veg: false,
-        event: { en: 'Finance Forum Lunch', zh: '金融論壇午餐' }, org: { en: 'NCCU Finance Society', zh: '政大金融研究社' },
-        meal: { en: 'Chicken sandwich', zh: '雞肉三明治' }, allergens: { en: 'Egg · Milk · Gluten', zh: '蛋 · 牛奶 · 麩質' },
-        total: 24, bookBy: '13:30', storage: { en: 'Keep chilled', zh: '冷藏保存' },
-        reservations: people('ABCDEFGHIJKLMNOPQRSTUVWX', 'reserved').map((r, i) => ({ ...r, id: 'f' + i })), waitlist: 4,
-      },
-      hackathon: {
-        id: 'hackathon', owner: 'coding', img: 'salad', building: 'info', veg: true,
-        event: { en: 'Hackathon Wrap-up', zh: '黑客松成果分享會' }, org: { en: 'NCCU Coding Club', zh: '政大程式設計社' },
-        meal: { en: 'Garden salad', zh: '田園沙拉' }, allergens: { en: 'Nuts', zh: '堅果' },
-        total: 5, bookBy: '17:30', storage: { en: 'Keep chilled', zh: '冷藏保存' }, reservations: [], waitlist: 0,
-      },
-    },
-    order: ['debate', 'finance', 'hackathon'],
-    booking: null, // { listingId, code, status: reserved|collected|cancelled, bookedAt, arrive, pickupBy, collectedAt }
-    waitlist: null, // { listingId, position, status: waiting|left }
-    lateCancels: 1,
-    history: [{ id: 'fruit', img: 'fruit', meal: { en: 'Fruit cup', zh: '水果杯' }, event: { en: 'Career Talk', zh: '職涯講座' }, date: { en: 'Nov 12', zh: '11/12' }, kg: 0.4 }],
-    impact: { meals: 18, kg: 12.6, months: [1.4, 1.9, 3.1, 3.0, 3.2] },
-    notify: { pause: false, pickup: true, waitlist: true, newFood: true, weekly: false, orgNew: true, orgWindow: true, orgUncollected: true, orgSummary: true },
-    flash: null,
-  };
+// ── time helpers (all times shown in Taiwan time) ──
+const TZ = 'Asia/Taipei';
+export const hm = d => (d == null ? '' : new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(d)));
+export const ymd = d => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(d));
+export const md = d => new Intl.DateTimeFormat('en-US', { timeZone: TZ, month: 'numeric', day: 'numeric' }).format(new Date(d)).replace(/\//, '/');
+export const tpe = (date, time) => new Date(`${date}T${time}:00+08:00`); // "2026-11-30", "18:30" → Date
+export const nowHM = () => hm(Date.now());
+export const addMin = (t, m) => { const [h, mm] = t.split(':').map(Number); const x = h * 60 + mm + m; return `${String(Math.floor(x / 60) % 24).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+export function semesterStart(now = new Date()) {
+  const [y, m] = ymd(now).split('-').map(Number);
+  return m >= 8 ? tpe(`${y}-08-01`, '00:00') : m >= 2 ? tpe(`${y}-02-01`, '00:00') : tpe(`${y - 1}-08-01`, '00:00');
+}
+export function semesterName(lang, now = new Date()) {
+  const [y, m] = ymd(now).split('-').map(Number);
+  const fall = m >= 8 || m < 2; const yr = m < 2 ? y - 1 : y;
+  return lang === 'zh' ? `${yr} ${fall ? '秋季' : '春季'}` : `${fall ? 'Fall' : 'Spring'} ${yr}`;
 }
 
 export const counts = l => {
-  const reserved = l.reservations.filter(r => r.status === 'reserved').length;
-  const collected = l.reservations.filter(r => r.status === 'collected').length;
-  return { reserved, collected, available: Math.max(0, l.total - reserved - collected) };
+  const reserved = l.reservedCount || 0, collected = l.collectedCount || 0, offered = l.offeredCount || 0;
+  return { reserved, collected, offered, available: Math.max(0, l.total - reserved - collected - offered) };
 };
 
-export const NEW_LISTING = {
-  event: { en: 'Debate Practice Night', zh: '辯論社練習之夜' }, meal: { en: 'Salmon rice ball', zh: '鮭魚飯糰' },
-  allergens: { en: 'Fish · Soy', zh: '魚 · 大豆' }, building: 'siwei', total: 12, bookBy: '20:00', img: 'riceball', veg: false,
-  storage: { en: 'Keep chilled', zh: '冷藏保存' },
+export const KG_PER_MEAL = 0.7;
+export const PHOTOS = ['bento', 'sandwich', 'salad', 'riceball', 'fruit'];
+
+export const blankListing = () => {
+  const inOneHour = new Date(Date.now() + 60 * 60 * 1000);
+  return {
+    event: { en: '', zh: '' }, meal: { en: '', zh: '' }, allergens: { en: '', zh: '' }, storage: { en: 'Keep chilled', zh: '冷藏保存' },
+    building: 'general', total: 10, date: ymd(inOneHour), bookBy: hm(inOneHour), img: 'bento', veg: false,
+  };
 };
 
-export const LEADERBOARD = {
-  students: [['Amy L.', '林同學', 'MIS', '資管', 31], ['Kevin C.', '陳同學', 'Finance', '財管', 27], ['You', '你', 'MIS', '資管', 19], ['Iris W.', '王同學', 'Law', '法律', 17], ['Ben H.', '黃同學', 'CS', '資科', 15], ['Yuki T.', '曾同學', 'Diplomacy', '外交', 12]],
-  departments: [['MIS', '資訊管理學系', 212], ['Finance', '財務管理學系', 187], ['CS', '資訊科學系', 160], ['Law', '法律學系', 141], ['Diplomacy', '外交學系', 98]],
-};
+export const DEPARTMENTS = [
+  ['資訊管理學系', 'MIS'], ['財務管理學系', 'Finance'], ['企業管理學系', 'Business Administration'], ['會計學系', 'Accounting'],
+  ['金融學系', 'Money and Banking'], ['國際經營與貿易學系', 'International Business'], ['統計學系', 'Statistics'], ['風險管理與保險學系', 'Risk Management and Insurance'],
+  ['經濟學系', 'Economics'], ['財政學系', 'Public Finance'], ['公共行政學系', 'Public Administration'], ['地政學系', 'Land Economics'],
+  ['政治學系', 'Political Science'], ['社會學系', 'Sociology'], ['民族學系', 'Ethnology'], ['外交學系', 'Diplomacy'],
+  ['法律學系', 'Law'], ['中國文學系', 'Chinese Literature'], ['歷史學系', 'History'], ['哲學系', 'Philosophy'], ['教育學系', 'Education'],
+  ['心理學系', 'Psychology'], ['應用數學系', 'Mathematical Sciences'], ['資訊科學系', 'Computer Science'],
+  ['傳播學院', 'College of Communication'], ['英國語文學系', 'English'], ['日本語文學系', 'Japanese'], ['韓國語文學系', 'Korean'],
+  ['歐洲語文學系', 'European Languages'], ['斯拉夫語文學系', 'Slavic Languages'], ['阿拉伯語文學系', 'Arabic'], ['土耳其語文學系', 'Turkish'],
+  ['國際學院', 'International College'], ['其他', 'Other'],
+];
+export const deptName = (zh, lang) => { const d = DEPARTMENTS.find(x => x[0] === zh); return lang === 'zh' || !d ? zh : d[1]; };
