@@ -4,13 +4,19 @@ import { place, DEPARTMENTS, hm } from '../data.js';
 import { supabase } from '../supabase.js';
 import { Screen, Header, Btn, Card, Pill, Icon, Logo, Food, Globe, StudentTabs, Row, Banner, KV, QR, Sheet, StatusBar } from '../ui.jsx';
 
+function profileLoadMessage(t, account) {
+  return account.uid
+    ? t('Could not load your profile. Please try again.', '暫時無法載入個人資料，請重試。')
+    : t('Could not load your sign-in session. Please try again.', '暫時無法讀取登入狀態，請重試。');
+}
+
 export function Welcome() {
   const { nav, reset, t, dispatch, state, refresh } = useApp();
   const start = async () => {
     if (!state.uid) return nav('login');
-    const account = await refresh();
+    const account = await refresh({ ensureProfile: true });
     if (!account.uid) return nav('login');
-    if (!account.profile) return;
+    if (!account.profile) return dispatch({ type: 'error', msg: profileLoadMessage(t, account) });
     if (!account.profile.name) return nav('verify');
     reset(state.role === 'organizer' && state.orgActive ? 'listings' : 'home');
   };
@@ -36,12 +42,16 @@ export function Login({ params = {} }) {
   const [mode, setMode] = useState('password');
   const [email, setEmail] = useState(state.lastEmail); const [pw, setPw] = useState(''); const [code, setCode] = useState('');
   const [sent, setSent] = useState(false); const [busy, setBusy] = useState(false);
+  const [authenticatedBy, setAuthenticatedBy] = useState(null);
   const mail = email.trim().toLowerCase();
   const okDomain = DOMAINS.includes(mail.split('@')[1] || '');
   const err = msg => dispatch({ type: 'error', msg });
   const done = async viaCode => {
-    const d = await refresh(); setBusy(false);
-    if (!d.profile) return reset('welcome');
+    setAuthenticatedBy(viaCode ? 'code' : 'password');
+    setBusy(true);
+    const d = await refresh({ ensureProfile: true });
+    setBusy(false);
+    if (!d.profile) return err(profileLoadMessage(t, d));
     if (!d.profile.name) return replace('verify', { next: params.next, passwordAuthenticated: !viaCode });
     if (viaCode && (mode === 'recovery' || !d.hasPassword)) return replace('password', { fromLogin: true });
     dispatch({ type: 'role', role: 'student' }); reset('home');
@@ -82,7 +92,10 @@ export function Login({ params = {} }) {
       <Header title="" />
       <div className="h3" style={{ color: 'var(--p)' }}>Re:meal</div>
       <div className="big-title">{mode === 'password' ? t('Log in', '登入') : mode === 'register' ? t('Create an account', '註冊帳號') : t('Reset password', '重設密碼')}</div>
-      {mode === 'password' ? <>
+      {authenticatedBy ? <>
+        <p className="muted">{t('Continue to load your account without entering your credentials again.', '請繼續載入帳號，不用重新輸入驗證碼或密碼。')}</p>
+        <Btn disabled={busy} onClick={() => done(authenticatedBy === 'code')}>{busy ? t('Loading…', '載入中…') : t('Retry', '重試')}</Btn>
+      </> : mode === 'password' ? <>
         {emailField}
         <label className="field">{t('Password', '密碼')}<input type="password" autoComplete="current-password" value={pw} onChange={e => setPw(e.target.value)} onKeyDown={e => e.key === 'Enter' && email && pw && signIn()} /></label>
         <Btn disabled={busy || !email.trim() || !pw} onClick={signIn}>{busy ? t('Logging in…', '登入中…') : t('Log in', '登入')}</Btn>

@@ -115,7 +115,7 @@ export function StoreProvider({ children }) {
   const t = useCallback((en, zh) => (lang === 'zh' ? zh : en), [lang]);
   const L = useCallback(o => (o == null ? '' : typeof o === 'string' ? o : o[lang] || o.en || o.zh || ''), [lang]);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async ({ ensureProfile = false } = {}) => {
     const generation = authGeneration.current;
     const { data: { session } } = await supabase.auth.getSession();
     if (generation !== authGeneration.current) return EMPTY_DB;
@@ -131,10 +131,14 @@ export function StoreProvider({ children }) {
       supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(30),
     ]);
     if (generation !== authGeneration.current) return EMPTY_DB;
-    const err = [p, ls, os, mem, rs, w, ns].find(x => x.error);
+    const profile = ensureProfile && !p.error && !p.data
+      ? await supabase.rpc('ensure_my_profile').single()
+      : p;
+    if (generation !== authGeneration.current) return EMPTY_DB;
+    const err = [profile, ls, os, mem, rs, w, ns].find(x => x.error);
     if (err) { setUi(u => ({ ...u, error: err.error.message })); }
     const next = {
-      uid, email: session.user.email, hasPassword: !!(session.user.user_metadata || {}).has_password, profile: p.data, orgs: os.data || [], myOrgId: mem.data && mem.data[0] ? mem.data[0].org_id : null,
+      uid, email: session.user.email, hasPassword: !!(session.user.user_metadata || {}).has_password, profile: profile.data, orgs: os.data || [], myOrgId: mem.data && mem.data[0] ? mem.data[0].org_id : null,
       listings: ls.data || [], reservations: rs.data || [], waitlist: w.data || null, notifications: ns.data || [],
     };
     setDb(next);
