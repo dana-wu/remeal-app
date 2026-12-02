@@ -36,7 +36,7 @@ export function Eligibility() {
         {!o ? <Card>
           <label className="field">{t('Organization name (Chinese)', '單位名稱（中文）')}<input value={f.name_zh} onChange={e => set('name_zh', e.target.value)} placeholder="政大辯論社" /></label>
           <label className="field">{t('Organization name (English, optional)', '單位名稱（英文，選填）')}<input value={f.name_en} onChange={e => set('name_en', e.target.value)} placeholder="NCCU Debate Club" /></label>
-        </Card> : <Banner tone="red" icon="alert" title={t(`${o.name_en} can’t publish right now`, `${o.name_zh} 目前無法發布活動`)}>{t('Publishing was turned off by the re:meal admin.', '發布功能已被 re:meal 管理員停用。')}</Banner>}
+        </Card> : <Banner tone="red" icon="alert" title={t(`${o.name_en} can’t publish right now`, `${o.name_zh} 目前無法發布活動`)}>{t('Publishing was turned off by the Re:meal admin.', '發布功能已被 Re:meal 管理員停用。')}</Banner>}
       </div>
       <div className="bottom-bar">
         {!o ? <Btn disabled={busy || !f.name_zh.trim()} onClick={create}>{busy ? t('Creating…', '建立中…') : t('Create and start publishing', '建立並開始發布')}</Btn>

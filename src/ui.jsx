@@ -7,7 +7,7 @@ export function Icon({ n, s = 20, c = 'currentColor', w = 2, style }) {
   return <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" style={style} aria-hidden dangerouslySetInnerHTML={{ __html: ICONS[n] || '' }} />;
 }
 
-export const Logo = ({ s = 40 }) => <img src="./img/logo.svg" width={s} height={s * 227 / 240} alt="re:meal" />;
+export const Logo = ({ s = 40 }) => <img src="./img/logo.svg" width={s} height={s * 227 / 240} alt="Re:meal" />;
 
 export function Food({ k, h = 140, r = 14, style }) {
   // tries .png, then .jpg, then falls back to a placeholder
