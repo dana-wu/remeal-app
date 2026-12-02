@@ -7,7 +7,6 @@ import { Screen, Header, Btn, Card, Pill, Icon, Logo, Food, Globe, StudentTabs, 
 export function Welcome() {
   const { nav, reset, t, dispatch, state } = useApp();
   const start = () => (state.uid ? (state.profile && state.profile.name ? reset('home') : nav('verify')) : nav('login'));
-  const organizer = () => (state.uid ? (state.profile && state.profile.name ? nav('eligibility') : nav('verify', { next: 'eligibility' })) : nav('login', { next: 'eligibility' }));
   return (
     <Screen bg="linear-gradient(180deg,#DDF4EF 0%,#F7FAF9 60%)">
       <div className="between"><span /><button className="chip" onClick={() => dispatch({ type: 'lang' })}>{t('中文 / EN', 'EN / 中文')}</button></div>
@@ -20,47 +19,94 @@ export function Welcome() {
       <Card><Row icon="food" title={t('Find free meals on campus', '在校園找免費餐點')} sub={t('Reserve, collect and make an impact.', '預約、領取，一起做出改變。')} /></Card>
       <div style={{ flex: 1 }} />
       <Btn onClick={start}>{t('Get started', '開始使用')}</Btn>
-      <Btn kind="secondary" onClick={organizer}>{t('Event organizer', '我是活動主辦方')}</Btn>
     </Screen>
   );
 }
 
 const DOMAINS = ['nccu.edu.tw', 'g.nccu.edu.tw'];
+// Returning users: email + password. First time / forgot password: one-time code from email.
 export function Login({ params = {} }) {
   const { nav, reset, t, dispatch, refresh } = useApp();
-  const [email, setEmail] = useState(''); const [code, setCode] = useState(''); const [sent, setSent] = useState(false); const [busy, setBusy] = useState(false);
-  const okDomain = DOMAINS.includes(email.trim().toLowerCase().split('@')[1] || '');
+  const [mode, setMode] = useState('password');
+  const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [code, setCode] = useState('');
+  const [sent, setSent] = useState(false); const [busy, setBusy] = useState(false);
+  const mail = email.trim().toLowerCase();
+  const okDomain = DOMAINS.includes(mail.split('@')[1] || '');
   const err = msg => dispatch({ type: 'error', msg });
+  const done = async viaCode => {
+    const d = await refresh(); setBusy(false);
+    if (!d.profile || !d.profile.name) return nav('verify', { next: params.next }); // first time: profile + password
+    if (viaCode) return reset('password', { fromLogin: true });                    // came back with a code: set a (new) password
+    dispatch({ type: 'role', role: 'student' }); reset('home');
+  };
+  const signIn = async () => {
+    if (!okDomain) return err(t('Please use your NCCU email (…@nccu.edu.tw).', '請使用政大信箱（…@nccu.edu.tw）。'));
+    setBusy(true);
+    const { error } = await supabase.auth.signInWithPassword({ email: mail, password: pw });
+    if (error) { setBusy(false); return err(t('Wrong email or password. First time here? Log in with a code.', '信箱或密碼錯誤。第一次使用請用驗證碼登入。')); }
+    done(false);
+  };
   const send = async () => {
     if (!okDomain) return err(t('Please use your NCCU email (…@nccu.edu.tw).', '請使用政大信箱（…@nccu.edu.tw）。'));
     setBusy(true);
-    const { error } = await supabase.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true, emailRedirectTo: window.location.origin + window.location.pathname } });
+    const { error } = await supabase.auth.signInWithOtp({ email: mail, options: { shouldCreateUser: true, emailRedirectTo: window.location.origin + window.location.pathname } });
     setBusy(false);
     if (error) return err(error.message.includes('Database error') ? t('Please use your NCCU email.', '請使用政大信箱。') : error.message);
     setSent(true);
   };
   const verify = async () => {
     setBusy(true);
-    const { error } = await supabase.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: 'email' });
+    const { error } = await supabase.auth.verifyOtp({ email: mail, token: code.trim(), type: 'email' });
     if (error) { setBusy(false); return err(t('Wrong or expired code. Try again.', '驗證碼錯誤或已過期，請再試一次。')); }
-    const d = await refresh(); setBusy(false);
-    if (!d.profile || !d.profile.name) return nav('verify', { next: params.next });
-    if (params.next === 'eligibility') return reset('eligibility');
-    dispatch({ type: 'role', role: 'student' }); reset('home');
+    done(true);
   };
+  const emailField = <label className="field">{t('NCCU email', '政大信箱')}<input type="email" inputMode="email" autoComplete="username" value={email} disabled={sent} onChange={e => setEmail(e.target.value)} placeholder="113xxxxxx@nccu.edu.tw" /></label>;
   return (
     <Screen>
       <Header title="" />
       <div className="h3" style={{ color: 'var(--p)' }}>Re:meal</div>
-      <div className="big-title">{t('Log in', '登入')}</div>
-      <p className="muted">{t('Use your NCCU email. We’ll send you a one-time code — no password needed.', '使用政大信箱登入，我們會寄一組一次性驗證碼給你，不需要密碼。')}</p>
-      <label className="field">{t('NCCU email', '政大信箱')}<input type="email" inputMode="email" autoComplete="email" value={email} disabled={sent} onChange={e => setEmail(e.target.value)} placeholder="113xxxxxx@nccu.edu.tw" /></label>
-      {!sent ? <Btn disabled={busy || !email.trim()} onClick={send}>{busy ? t('Sending…', '寄送中…') : t('Send login code', '寄送驗證碼')}</Btn> : <>
-        <label className="field">{t('Code from your email', '信件中的驗證碼')}<input className="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={10} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} /></label>
-        <div className="muted small">{t('Check your inbox: type the code here, or tap the link in the email on this device.', '請查看信箱：在這裡輸入驗證碼，或在這台裝置上點信中的連結。')}</div>
-        <Btn disabled={busy || code.length < 6} onClick={verify}>{busy ? t('Checking…', '驗證中…') : t('Log in', '登入')}</Btn>
-        <button className="btn link" onClick={() => { setSent(false); setCode(''); }}>{t('Use a different email', '換一個信箱')}</button>
+      <div className="big-title">{mode === 'password' ? t('Log in', '登入') : t('Log in with a code', '用驗證碼登入')}</div>
+      {mode === 'password' ? <>
+        {emailField}
+        <label className="field">{t('Password', '密碼')}<input type="password" autoComplete="current-password" value={pw} onChange={e => setPw(e.target.value)} onKeyDown={e => e.key === 'Enter' && email && pw && signIn()} /></label>
+        <Btn disabled={busy || !email.trim() || !pw} onClick={signIn}>{busy ? t('Logging in…', '登入中…') : t('Log in', '登入')}</Btn>
+        <button className="btn link" onClick={() => setMode('otp')}>{t('First time, or forgot your password? Log in with a code', '第一次使用或忘記密碼？用驗證碼登入')}</button>
+      </> : <>
+        <p className="muted">{t('We’ll email you a one-time code. After this you can log in with your password.', '我們會寄一組一次性驗證碼到你的政大信箱，之後就能直接用密碼登入。')}</p>
+        {emailField}
+        {!sent ? <Btn disabled={busy || !email.trim()} onClick={send}>{busy ? t('Sending…', '寄送中…') : t('Send login code', '寄送驗證碼')}</Btn> : <>
+          <label className="field">{t('Code from your email', '信件中的驗證碼')}<input className="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={10} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} /></label>
+          <div className="muted small">{t('Check your inbox: type the code here, or tap the link in the email on this device.', '請查看信箱：在這裡輸入驗證碼，或在這台裝置上點信中的連結。')}</div>
+          <Btn disabled={busy || code.length < 6} onClick={verify}>{busy ? t('Checking…', '驗證中…') : t('Log in', '登入')}</Btn>
+          <button className="btn link" onClick={() => { setSent(false); setCode(''); }}>{t('Use a different email', '換一個信箱')}</button>
+        </>}
+        <button className="btn link" onClick={() => { setMode('password'); setSent(false); setCode(''); }}>{t('I have a password', '我已經有密碼了')}</button>
       </>}
+    </Screen>
+  );
+}
+
+// Set or change the password used for future logins
+export function Password({ params = {} }) {
+  const { reset, back, t, dispatch } = useApp();
+  const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [busy, setBusy] = useState(false);
+  const ok = pw.length >= 6 && pw === pw2;
+  const finish = () => (params.fromLogin ? (dispatch({ type: 'role', role: 'student' }), reset('home')) : back());
+  const save = async () => {
+    setBusy(true);
+    const { error } = await supabase.auth.updateUser({ password: pw });
+    setBusy(false);
+    if (error) return dispatch({ type: 'error', msg: error.message });
+    dispatch({ type: 'flash', msg: 'password' }); finish();
+  };
+  return (
+    <Screen bottom={<><Btn disabled={!ok || busy} onClick={save}>{busy ? t('Saving…', '儲存中…') : t('Save password', '儲存密碼')}</Btn>
+      {params.fromLogin && <button className="btn link" onClick={finish}>{t('Not now', '先不要')}</button>}</>}>
+      <Header title={t('Set password', '設定密碼')} />
+      <p className="muted">{t('Next time, log in with your NCCU email and this password — no code needed.', '下次用政大信箱和這組密碼就能登入，不用再收驗證碼。')}</p>
+      <label className="field">{t('New password (at least 6 characters)', '新密碼（至少 6 個字元）')}<input type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} /></label>
+      <label className="field">{t('Confirm password', '再輸入一次')}<input type="password" autoComplete="new-password" value={pw2} onChange={e => setPw2(e.target.value)} /></label>
+      {pw2 && pw !== pw2 && <div className="small" style={{ color: 'var(--red)' }}>{t('Passwords don’t match.', '兩次輸入的密碼不一樣。')}</div>}
     </Screen>
   );
 }
@@ -68,10 +114,16 @@ export function Login({ params = {} }) {
 export function Verify({ params = {} }) {
   const { nav, back, t, state, dispatch, lang } = useApp();
   const p = state.profile || {};
-  const [f, setF] = useState({ kind: p.kind || 'student', name: p.name || '', student_id: p.student_id || '', dept: p.dept || '' });
+  const [f, setF] = useState({ kind: p.kind || 'student', name: p.name || '', student_id: p.student_id || (state.email || '').split('@')[0], dept: p.dept || '' });
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
-  const ok = f.name.trim() && f.dept && (f.kind === 'staff' || f.student_id.trim());
-  const save = async () => { const r = await dispatch({ type: 'saveProfile', data: { ...f, name: f.name.trim(), student_id: f.student_id.trim() } }); if (r.error) return; if (params.next === 'settings') back(); else nav('rules', params); };
+  const first = params.next !== 'settings';
+  const [pw, setPw] = useState('');
+  const ok = f.name.trim() && f.dept && (f.kind === 'staff' || f.student_id.trim()) && (!first || pw.length >= 6);
+  const save = async () => {
+    if (first) { const { error } = await supabase.auth.updateUser({ password: pw }); if (error) return dispatch({ type: 'error', msg: error.message }); }
+    const r = await dispatch({ type: 'saveProfile', data: { ...f, name: f.name.trim(), student_id: f.student_id.trim() } });
+    if (r.error) return; if (!first) back(); else nav('rules', params);
+  };
   const acc = state.accessibilityStatus;
   return (
     <Screen bottom={<Btn disabled={!ok} onClick={save}>{t('Continue', '繼續')}</Btn>}>
@@ -82,6 +134,7 @@ export function Verify({ params = {} }) {
       <label className="field">{t('NCCU email', '政大信箱')}<div className="search" style={{ color: 'var(--ink)' }}><Icon n="bell" s={16} />{state.email}<span style={{ flex: 1 }} /><Pill icon="check">{t('Verified', '已驗證')}</Pill></div></label>
       <label className="field">{t('Name', '姓名')}<input value={f.name} onChange={e => set('name', e.target.value)} autoComplete="name" /></label>
       {f.kind === 'student' && <label className="field">{t('Student ID', '學號')}<input value={f.student_id} inputMode="numeric" onChange={e => set('student_id', e.target.value)} placeholder="113xxxxxx" /></label>}
+      {first && <label className="field">{t('Set a password (at least 6 characters)', '設定密碼（至少 6 個字元）')}<input type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} /><span className="muted small">{t('Next time, log in with your email and this password.', '下次用信箱和這組密碼登入，不用再收驗證碼。')}</span></label>}
       <label className="field">{t('Department / unit', '系所 / 單位')}<select value={f.dept} onChange={e => set('dept', e.target.value)}><option value="">{t('Choose…', '請選擇…')}</option>{DEPARTMENTS.map(([zh, en]) => <option key={zh} value={zh}>{lang === 'zh' ? zh : en}</option>)}</select></label>
       <Card>
         <Row icon="access" title={t('Accessibility support', '無障礙支援')} sub={t('Extended pickup time', '延長取餐時間')} right={<span className={'toggle' + (acc !== 'none' ? ' on' : '')} onClick={() => dispatch({ type: 'accessibility' })}><span /></span>} />

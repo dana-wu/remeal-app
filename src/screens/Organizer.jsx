@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp, counts } from '../store.jsx';
-import { BUILDINGS, PHOTOS, blankListing, tpe, ymd } from '../data.js';
+import { BUILDINGS, PHOTOS, blankListing, tpe } from '../data.js';
 import { supabase } from '../supabase.js';
 import { NotificationList } from './StudentMore.jsx';
 import { Screen, Header, Btn, Card, Pill, Icon, Food, Globe, OrgTabs, StatusBar, Row, Banner, Toggle, Segmented, Section, Stat, KV } from '../ui.jsx';
 
 const myListings = state => (state.org ? state.order.map(id => state.listings[id]).filter(l => l.owner === state.org.id) : []);
 const initials = name => (name || '').split(/\s+/).filter(w => /^[A-Z]/.test(w) && !/^(NCCU|Club|Society)$/.test(w)).map(w => w[0]).join('').slice(0, 2) || (name || '?').slice(0, 2);
-const dateText = (d, t) => (d ? t(new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), d.replaceAll('-', '/')) : '—');
 const pickupRate = ls => { const c = ls.reduce((a, l) => a + l.collectedCount, 0); const m = ls.filter(l => l.ended || l.closed).reduce((a, l) => a + l.reservations.filter(r => r.status === 'expired').length, 0); return c + m ? Math.round((c / (c + m)) * 100) + '%' : '—'; };
 const fill = o => ({ en: (o.en || '').trim() || (o.zh || '').trim(), zh: (o.zh || '').trim() || (o.en || '').trim() });
 const toPayload = v => { const e = fill(v.event), m = fill(v.meal), a = fill(v.allergens), st = fill(v.storage);
@@ -16,47 +15,32 @@ const toPayload = v => { const e = fill(v.event), m = fill(v.meal), a = fill(v.a
 const formError = (v, t) => (!fill(v.event).en ? t('Enter an event name.', '請填寫活動名稱。') : !fill(v.meal).en ? t('Enter the meal.', '請填寫餐點。')
   : !(tpe(v.date, v.bookBy) > new Date()) ? t('Booking must close in the future.', '預約截止時間必須晚於現在。') : null);
 
+// Create an organizer unit — no review step: publishing works right away
 export function Eligibility() {
   const { reset, t, L, dispatch, back, state } = useApp();
   const o = state.org;
-  const [f, setF] = useState({ name_zh: '', name_en: '', faculty_name: '', faculty_email: '' });
+  const [f, setF] = useState({ name_zh: '', name_en: '' }); const [busy, setBusy] = useState(false);
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
-  const mine = myListings(state);
-  const steps = o ? [
-    ['check', t('Organizer info submitted', '已提交主辦資訊'), `${L({ en: o.name_en, zh: o.name_zh })} · ${dateText(ymd(o.created_at), t)}`, null],
-    ['users', t('Faculty co-organizer review', '指導老師審核'), `${o.faculty_name} · ${o.faculty_email}`, o.status === 'approved' ? t('Approved', '已核准') : o.status === 'revoked' ? t('Revoked', '已撤銷') : t('Pending', '審核中')],
-    ['shield', t('Publishing access granted', '已取得發布資格'), state.orgActive ? t(`Valid until ${dateText(o.valid_until, t)}`, `有效至 ${dateText(o.valid_until, t)}`) : t('After approval', '核准後開通'), state.orgActive ? t('Active', '使用中') : null],
-  ] : [];
+  const go = () => { dispatch({ type: 'role', role: 'organizer' }); reset('listings'); };
+  useEffect(() => { if (state.orgActive) go(); }, [state.orgActive]);
+  const create = async () => { setBusy(true); const r = await dispatch({ type: 'applyOrg', data: f }); setBusy(false); if (!r.error) go(); };
   return (
     <div className="screen">
       <div style={{ background: 'var(--p)', color: '#fff', borderRadius: '0 0 28px 28px', padding: '0 20px 22px' }}>
         <div style={{ margin: '0 -20px' }}><StatusBar dark /></div>
         <div className="between" style={{ marginTop: 4 }}><button className="icon-btn" style={{ background: 'rgba(255,255,255,.15)', border: 0, color: '#fff' }} onClick={back}><Icon n="back" s={20} /></button><button className="chip" style={{ background: 'rgba(255,255,255,.15)', border: 0, color: '#fff' }} onClick={() => dispatch({ type: 'lang' })}>{t('中文 / EN', 'EN / 中文')}</button></div>
-        <div style={{ fontSize: 28, fontWeight: 700, marginTop: 14 }}>{t('Publisher eligibility', '發布資格')}</div>
-        <div style={{ opacity: .85, marginTop: 4 }}>{t('Organizers need faculty co-organizer approval before posting leftover food.', '主辦方須經指導老師核准，才能發布剩餘食物。')}</div>
+        <div style={{ fontSize: 28, fontWeight: 700, marginTop: 14 }}>{t('Become an organizer', '成為主辦方')}</div>
+        <div style={{ opacity: .85, marginTop: 4 }}>{t('Create your organization to start posting leftover food.', '建立你的主辦單位，就能開始發布剩餘食物。')}</div>
       </div>
       <div className="scroll" style={{ paddingTop: 16 }}>
-        {!o ? <>
-          <div className="h3">{t('Apply for publishing access', '申請發布資格')}</div>
-          <Card>
-            <label className="field">{t('Organization name (Chinese)', '單位名稱（中文）')}<input value={f.name_zh} onChange={e => set('name_zh', e.target.value)} placeholder="政大辯論社" /></label>
-            <label className="field">{t('Organization name (English)', '單位名稱（英文）')}<input value={f.name_en} onChange={e => set('name_en', e.target.value)} placeholder="NCCU Debate Club" /></label>
-            <label className="field">{t('Faculty co-organizer', '指導老師')}<input value={f.faculty_name} onChange={e => set('faculty_name', e.target.value)} /></label>
-            <label className="field">{t('Faculty email', '指導老師信箱')}<input type="email" value={f.faculty_email} onChange={e => set('faculty_email', e.target.value)} placeholder="…@nccu.edu.tw" /></label>
-          </Card>
-          <div className="muted small">ⓘ {t('The re:meal team checks with your faculty co-organizer, then turns on publishing access.', 're:meal 管理員向指導老師確認後，就會開通發布資格。')}</div>
-        </> : <>
-          <Card>{steps.map(([ic, a, b, pill]) => <Row key={a} icon={ic} title={a} sub={b} right={pill ? <Pill tone={o.status === 'approved' ? 'mint' : 'acc'}>{pill}</Pill> : null} />)}</Card>
-          <div className="h3">{t('Your publisher profile', '你的主辦方資料')}</div>
-          <Card><div className="rowflex"><div style={{ width: 52, height: 52, borderRadius: 14, background: 'var(--mint)', color: 'var(--p)', display: 'grid', placeItems: 'center', fontWeight: 700 }}>{initials(o.name_en)}</div><div><b>{L({ en: o.name_en, zh: o.name_zh })}</b><div className="muted small">{t('Student organization', '學生社團')}</div></div></div>
-            <KV k={t('Faculty co-organizer', '指導老師')} v={o.faculty_name} /><KV k={t('Events published', '已發布活動')} v={mine.length} /><KV k={t('Pickup rate', '領取率')} v={pickupRate(mine)} /></Card>
-          <div className="muted small">ⓘ {t('Faculty can revoke access at any time.', '指導老師可隨時撤銷資格。')}</div>
-        </>}
+        {!o ? <Card>
+          <label className="field">{t('Organization name (Chinese)', '單位名稱（中文）')}<input value={f.name_zh} onChange={e => set('name_zh', e.target.value)} placeholder="政大辯論社" /></label>
+          <label className="field">{t('Organization name (English, optional)', '單位名稱（英文，選填）')}<input value={f.name_en} onChange={e => set('name_en', e.target.value)} placeholder="NCCU Debate Club" /></label>
+        </Card> : <Banner tone="red" icon="alert" title={t(`${o.name_en} can’t publish right now`, `${o.name_zh} 目前無法發布活動`)}>{t('Publishing was turned off by the re:meal admin.', '發布功能已被 re:meal 管理員停用。')}</Banner>}
       </div>
       <div className="bottom-bar">
-        {!o ? <Btn disabled={!f.name_zh.trim() || !f.faculty_name.trim() || !f.faculty_email.trim()} onClick={() => dispatch({ type: 'applyOrg', data: f })}>{t('Submit application', '送出申請')}</Btn>
-          : state.orgActive ? <Btn onClick={() => { dispatch({ type: 'role', role: 'organizer' }); reset('listings'); }}>{t('Go to My listings', '前往我的活動')}</Btn>
-          : <Btn kind="secondary" onClick={() => reset('home')}>{t('Browse meals while you wait', '先去看看餐點')}</Btn>}
+        {!o ? <Btn disabled={busy || !f.name_zh.trim()} onClick={create}>{busy ? t('Creating…', '建立中…') : t('Create and start publishing', '建立並開始發布')}</Btn>
+          : <Btn kind="secondary" onClick={() => reset('home')}>{t('Back to meals', '回到餐點')}</Btn>}
       </div>
     </div>
   );
@@ -81,7 +65,7 @@ export function Listings() {
     <Screen tabs={<OrgTabs active="listings" />}>
       <div className="between"><div className="big-title">{t('My listings', '我的活動')}</div><div className="rowflex"><Globe />{state.orgActive && <Btn small kind="soft" icon="plus" onClick={() => nav('newListing')}>{t('New listing', '新增活動')}</Btn>}</div></div>
       {state.flash === 'published' && <Banner icon="check" title={t('Listing published', '活動已發布')}><span onClick={() => dispatch({ type: 'flash', msg: null })}>{t('Students can now see it on Home and the map.', '學生現在可以在首頁和地圖上看到。')}</span></Banner>}
-      {state.orgActive ? <Banner icon="shield" title={t(`${o.name_en} · Publishing access active`, `${o.name_zh} · 發布資格有效`)}>{t(`Faculty co-organizer: ${o.faculty_name} · Valid until ${dateText(o.valid_until, t)}`, `指導老師：${o.faculty_name} · 有效至 ${dateText(o.valid_until, t)}`)}</Banner>
+      {state.orgActive ? <Banner icon="shield" title={L({ en: o.name_en, zh: o.name_zh })}>{t('You can publish and manage listings.', '可以發布與管理活動。')}</Banner>
         : <Banner tone="red" icon="alert" title={t('Publishing access is not active', '發布資格未生效')}>{t('You can still scan pickups for existing listings.', '仍可為既有活動核銷取餐。')}</Banner>}
       <div className="h3">{t('Active', '進行中')}</div>
       {active.map(l => <ListingCard key={l.id} l={l} />)}
@@ -319,8 +303,7 @@ export function OrgProfile() {
     <Screen tabs={<OrgTabs active="orgProfile" />}>
       <div className="between"><div className="big-title">{t('Profile', '我的')}</div><Globe /></div>
       <Card><div className="rowflex"><div style={{ width: 52, height: 52, borderRadius: 14, background: 'var(--p)', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700 }}>{initials(o.name_en)}</div><div><b>{L({ en: o.name_en, zh: o.name_zh })}</b><div className="muted small">{t('Student organization', '學生社團')} · {state.email}</div></div></div>
-        <KV k={t('Faculty co-organizer', '指導老師')} v={o.faculty_name || '—'} /><KV k={t('Publishing access', '發布資格')} v={state.orgActive ? t(`Valid until ${dateText(o.valid_until, t)}`, `有效至 ${dateText(o.valid_until, t)}`) : t('Not active', '未生效')} /><KV k={t('Pickup rate', '領取率')} v={pickupRate(myListings(state))} /></Card>
-      <Banner tone="acc" icon="info" title={t('Faculty can revoke publishing access at any time.', '指導老師可隨時撤銷發布資格。')} />
+        <KV k={t('Events published', '已發布活動')} v={myListings(state).length} /><KV k={t('Pickup rate', '領取率')} v={pickupRate(myListings(state))} /></Card>
       <Card><div className="h3">{t('Add a teammate', '新增社團幹部')}</div>
         <label className="field">{t('Their NCCU email (they must log in once first)', '對方的政大信箱（需先登入過一次）')}<input type="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
         {state.flash === 'member' && <Banner icon="check" title={t('Teammate added', '已新增幹部')} />}

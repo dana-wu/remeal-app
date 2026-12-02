@@ -47,6 +47,8 @@ Supabase 內建的寄信服務每小時只寄 2 封，而且只寄給 Supabase �
 
 ---
 
+> **已經跑過舊版 schema.sql 的專案**：再到 SQL Editor 執行一次 `supabase/update-001-no-review.sql`（取消審核、自動帶入學號）。
+
 ## 二、在自己電腦跑起來
 
 ```bash
@@ -64,7 +66,7 @@ VITE_SUPABASE_ANON_KEY=你的 publishable key
 npm run dev
 ```
 
-打開 <http://localhost:5173>，用政大信箱登入 → 填個人資料 → 開始使用。
+打開 <http://localhost:5173>。第一次用「驗證碼登入」→ 填個人資料（學號會自動帶入、設定密碼）→ 開始使用。之後用政大信箱 + 密碼登入，不用再收驗證碼；忘記密碼就再用驗證碼登入，會請你設新密碼。
 
 ---
 
@@ -76,9 +78,9 @@ npm run dev
 -- 1. 把自己設成管理員
 update profiles set is_admin = true where email = '你的學號@nccu.edu.tw';
 
--- 2. 核准社團申請（主辦方在 App 按「我是活動主辦方」送出申請後）
-select id, name_zh, faculty_name, status from organizations;           -- 找到 id
-update organizations set status = 'approved', valid_until = '2027-01-31' where id = '…';
+-- 2. 主辦方不用審核：在 App「我的 → 主辦方模式」填單位名稱就能直接發布。
+--    要停用某個單位的發布功能：
+update organizations set status = 'revoked' where name_zh = '…';
 
 -- 3. 核准無障礙延長時間（學生在 App 開啟後狀態會是 pending）
 update profiles set accessibility_status = 'approved' where email = '…@nccu.edu.tw';
@@ -122,7 +124,7 @@ select cron.schedule('remeal-tick', '* * * * *', 'select public.tick()');
 | 過了取餐期限自動變「逾時」並釋出名額；一學期累計 3 次未取餐，暫停預約 7 天 | `expire_due()`、`book()` |
 | 額滿可候補；有人取消時依順序通知下一位，保留 5 分鐘 | `promote()` |
 | 只有該社團成員能掃碼核銷；能分辨已領取、逾時、別場活動、找不到 | `check_in()` |
-| 社團要管理員核准、在有效期限內才能發布活動 | `assert_publisher()` |
+| 只有該單位成員能發布；被管理員停用（revoked）的單位不能發布 | `assert_publisher()` |
 | 修改份數不能少於已預約數 | `update_listing()` |
 | 學生看不到別人的預約；主辦方只看得到自己活動的名單 | RLS policies |
 
