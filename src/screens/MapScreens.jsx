@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp, counts } from '../store.jsx';
-import { BUILDINGS } from '../data.js';
+import { BUILDINGS, place } from '../data.js';
 import PanMap from '../PanMap.jsx';
 import { Screen, Header, Btn, Card, Pill, Icon, Food, Globe, StudentTabs, Sheet, Segmented, Banner, Toggle, Row } from '../ui.jsx';
 
@@ -71,14 +71,15 @@ export function BuildingList({ params }) {
 }
 
 export function PickupLocation({ params }) {
-  const { state, back, t, L } = useApp(); const l = state.listings[params.id]; const b = BUILDINGS[l.building];
+  const { state, back, t, L } = useApp(); const l = state.listings[params.id]; const b = place(l.building);
   const mine = state.booking && state.booking.status === 'reserved' && state.booking.listingId === l.id ? state.booking : null;
   return (
     <Screen bottom={<Btn onClick={back}>{t('Back', '返回')}</Btn>}>
       <Header title={t('Pickup location', '取餐地點')} />
-      <PanMap src={`./img/map-${b.campus}.jpg`} height={400} zoom={0.6} center={{ x: b.x, y: b.y - 60 }} pins={[{ key: 'b', x: b.x, y: b.y, label: L(b.name), icon: 'pin', focus: true }]} />
-      <Card><div className="muted small">{t('Pickup building', '取餐大樓')}</div><div className="h2">{L(b.name)}</div>
-        <Row icon="pin" title={L(b.short)} sub={t(b.campus === 'downhill' ? 'Downhill' : 'Uphill', b.campus === 'downhill' ? '山下' : '山上')} />
+      {b.custom ? <Banner tone="acc" icon="info" title={t('This pickup place isn’t on the campus map.', '這個取餐地點沒有標在校園地圖上。')} />
+        : <PanMap src={`./img/map-${b.campus}.jpg`} height={400} zoom={0.6} center={{ x: b.x, y: b.y - 60 }} pins={[{ key: 'b', x: b.x, y: b.y, label: L(b.name), icon: 'pin', focus: true }]} />}
+      <Card><div className="muted small">{b.custom ? t('Pickup location', '取餐地點') : t('Pickup building', '取餐大樓')}</div><div className="h2">{L(b.name)}</div>
+        {!b.custom && <Row icon="pin" title={L(b.short)} sub={t(b.campus === 'downhill' ? 'Downhill' : 'Uphill', b.campus === 'downhill' ? '山下' : '山上')} />}
         <Row icon="clock" title={mine ? t(`Pick up by ${mine.pickupBy}`, `${mine.pickupBy} 前取餐`) : t(`Book by ${l.bookBy}`, `${l.bookBy} 前預約`)} /></Card>
     </Screen>
   );

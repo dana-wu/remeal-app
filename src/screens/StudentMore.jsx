@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabase.js';
 import { useApp } from '../store.jsx';
-import { BUILDINGS, semesterName, deptName, hm, md } from '../data.js';
+import { place, semesterName, deptName, hm, md } from '../data.js';
 import { Screen, Header, Btn, Card, Pill, Icon, Food, Globe, StudentTabs, Row, Banner, Toggle, Segmented, Section } from '../ui.jsx';
 
 export function Bookings({ params = {} }) {
@@ -23,7 +23,7 @@ export function Bookings({ params = {} }) {
         {b && b.status === 'reserved' ? (() => { const l = state.listings[b.listingId]; return (
           <Card>
             <Pill icon="check">{t('Reserved', '已預約')}</Pill>
-            <div className="rowflex"><Food k={l.img} h={60} r={12} style={{ width: 60 }} /><div><b>{L(l.meal)} × 1</b><div className="muted small">{L(l.event)}</div><div className="muted small">{L(BUILDINGS[l.building].short)}</div></div></div>
+            <div className="rowflex"><Food k={l.img} h={60} r={12} style={{ width: 60 }} /><div><b>{L(l.meal)} × 1</b><div className="muted small">{L(l.event)}</div><div className="muted small">{L(place(l.building).short)}</div></div></div>
             <div className="banner acc"><Icon n="clock" s={16} /><b className="grow">{t(`Pick up by ${b.pickupBy}`, `${b.pickupBy} 前取餐`)}</b><span className="small">{t(`arrive ${b.arrive}`, `${b.arrive} 抵達`)}</span></div>
             <div className="rowflex"><Btn small onClick={() => nav('pass')} style={{ flex: 1 }}>{t('View pass', '查看取餐證')}</Btn><Btn small kind="secondary" onClick={() => nav('review', { id: l.id })} style={{ flex: 1 }}>{t('Details', '預約內容')}</Btn></div>
           </Card>); })()
