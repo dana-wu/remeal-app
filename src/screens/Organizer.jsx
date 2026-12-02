@@ -118,7 +118,7 @@ function ListingForm({ v, set }) {
         <label className="field" style={{ flex: 1 }}>{t('Booking closes', '預約截止')}<input type="time" value={v.bookBy} onChange={e => set({ ...v, bookBy: e.target.value })} /></label></div></Card>
     <Card><div className="h3">{t('Meals', '餐點')}</div>
       <label className="field">{t('Meal', '餐點')}<input value={tx('meal')} onChange={e => setTx('meal', e.target.value)} /></label>
-      <label className="field">{t('Portions', '份數')}<input type="text" inputMode="numeric" value={v.total} onChange={e => set({ ...v, total: e.target.value.replace(/\D/g, '').slice(0, 4) })} placeholder="10" /></label>
+      <label className="field">{t('Portions', '份數')}<input type="number" inputMode="numeric" min="1" max="9999" step="1" value={v.total} onChange={e => set({ ...v, total: e.target.value.replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0)).replace(/\D/g, '').slice(0, 4) })} placeholder="10" /></label>
       <label className="field">{t('Allergens', '過敏原')}<input value={tx('allergens')} onChange={e => setTx('allergens', e.target.value)} placeholder={t('e.g. Egg · Milk', '例：蛋 · 牛奶')} /></label>
       <label className="field">{t('Storage', '保存方式')}<input value={tx('storage')} onChange={e => setTx('storage', e.target.value)} /></label>
       <label className="rowflex small"><Toggle on={v.veg} onChange={() => set({ ...v, veg: !v.veg })} />{t('Vegetarian', '素食')}</label></Card>
