@@ -1,11 +1,93 @@
 // x / y = position on the 2400 × 1644 NCCU campus map images in public/img
 export const MAP_SIZE = { w: 2400, h: 1644 };
 export const BUILDINGS = {
-  general: { pin: { en: 'General Bldg', zh: '綜合院館' }, name: { en: 'General Building of Colleges', zh: '綜合院館' }, short: { en: 'General Bldg 270405', zh: '綜合院館 270405' }, campus: 'downhill', x: 723, y: 1095 },
-  commerce: { pin: { en: 'Commerce', zh: '商學院' }, name: { en: 'College of Commerce', zh: '商學院' }, short: { en: 'Commerce Bldg · 1F Lobby', zh: '商學院 1F 大廳' }, campus: 'downhill', x: 1126, y: 935 },
-  siwei: { pin: { en: 'Si Wei Hall', zh: '四維堂' }, name: { en: 'Si Wei Hall', zh: '四維堂' }, short: { en: 'Si Wei Hall · Lobby', zh: '四維堂 大廳' }, campus: 'downhill', x: 1028, y: 1064 },
-  info: { pin: { en: 'Info Bldg', zh: '資訊大樓' }, name: { en: 'Information Building', zh: '資訊大樓' }, short: { en: 'Info Bldg · 1F', zh: '資訊大樓 1F' }, campus: 'downhill', x: 893, y: 899 },
+  // ── 山下校區 (downhill) ──
+  general: {
+    pin: { en: 'General Bldg', zh: '綜合院館' },
+    name: { en: 'General Building of Colleges', zh: '綜合院館' },
+    short: { en: 'General Bldg 270405', zh: '綜合院館 270405' },
+    campus: 'downhill', x: 723, y: 1095,
+    keywords: ['綜合院館', '綜院', '南棟', '北棟', '270', '271']
+  },
+  commerce: {
+    pin: { en: 'Commerce', zh: '商學院' },
+    name: { en: 'College of Commerce', zh: '商學院' },
+    short: { en: 'Commerce Bldg · 1F Lobby', zh: '商學院 1F 大廳' },
+    campus: 'downhill', x: 1126, y: 935,
+    keywords: ['商學院', '商院', '玉山廳', '國際廳', '260', '261']
+  },
+  siwei: {
+    pin: { en: 'Si Wei Hall', zh: '四維堂' },
+    name: { en: 'Si Wei Hall', zh: '四維堂' },
+    short: { en: 'Si Wei Hall · Lobby', zh: '四維堂 大廳' },
+    campus: 'downhill', x: 1028, y: 1064,
+    keywords: ['四維堂', '四維']
+  },
+  info: {
+    pin: { en: 'Info Bldg', zh: '資訊大樓' },
+    name: { en: 'Information Building', zh: '資訊大樓' },
+    short: { en: 'Info Bldg · 1F', zh: '資訊大樓 1F' },
+    campus: 'downhill', x: 893, y: 899,
+    keywords: ['資訊大樓', '資訊', '140']
+  },
+  admin: {
+    pin: { en: 'Admin Bldg', zh: '行政大樓' },
+    name: { en: 'Administration Building', zh: '行政大樓' },
+    short: { en: 'Admin Bldg · 1F', zh: '行政大樓 1F' },
+    campus: 'downhill', x: 960, y: 985,
+    keywords: ['行政大樓', '行政', '校門口', '羅馬廣場']
+  },
+  daxian: {
+    pin: { en: 'Dah Hsian Library', zh: '達賢圖書館' },
+    name: { en: 'Dah Hsian Seetoo Library', zh: '達賢圖書館' },
+    short: { en: 'Dah Hsian Library · 1F', zh: '達賢圖書館 1F' },
+    campus: 'downhill', x: 1680, y: 1180,
+    keywords: ['達賢', '達賢圖書館', '湖濱']
+  },
+  // ── 山上校區 (uphill) ──
+  daren: {
+    pin: { en: 'Da-Ren Bldg', zh: '大仁樓' },
+    name: { en: 'Da-Ren Building', zh: '大仁樓' },
+    short: { en: 'Da-Ren Bldg · 2F', zh: '大仁樓 2F' },
+    campus: 'uphill', x: 1120, y: 780,
+    keywords: ['大仁樓', '大仁', '200']
+  },
+  daofan: {
+    pin: { en: 'Dao-Fan Bldg', zh: '道藩樓' },
+    name: { en: 'Dao-Fan Building', zh: '道藩樓' },
+    short: { en: 'Dao-Fan Bldg · 1F', zh: '道藩樓 1F' },
+    campus: 'uphill', x: 1350, y: 710,
+    keywords: ['道藩樓', '道藩', '210']
+  },
+  bainian: {
+    pin: { en: 'Bai-Nian Bldg', zh: '百年樓' },
+    name: { en: 'Bai-Nian Building', zh: '百年樓' },
+    short: { en: 'Bai-Nian Bldg · 1F', zh: '百年樓 1F' },
+    campus: 'uphill', x: 1580, y: 890,
+    keywords: ['百年樓', '百年', '330']
+  },
+  jitao: {
+    pin: { en: 'Ji-Tao Bldg', zh: '季陶樓' },
+    name: { en: 'Ji-Tao Building', zh: '季陶樓' },
+    short: { en: 'Ji-Tao Bldg · 1F', zh: '季陶樓 1F' },
+    campus: 'uphill', x: 1490, y: 980,
+    keywords: ['季陶樓', '季陶', '340']
+  }
 };
+
+// ── 自動從主辦方自由填寫的地點字串，偵測對應大樓與地圖 (x, y) 座標 ──
+export function detectBuildingFromText(rawText = '') {
+  const clean = String(rawText).trim().toLowerCase();
+  if (!clean) return { matched: false, key: 'general', building: BUILDINGS.general };
+
+  for (const [key, b] of Object.entries(BUILDINGS)) {
+    const hit = (b.keywords || []).some(kw => clean.includes(kw.toLowerCase()));
+    if (hit) {
+      return { matched: true, key, building: b };
+    }
+  }
+  return { matched: false, key: 'admin', building: BUILDINGS.admin };
+}
 
 // ── time helpers (all times shown in Taiwan time) ──
 const TZ = 'Asia/Taipei';
@@ -37,7 +119,7 @@ export const blankListing = () => {
   const inOneHour = new Date(Date.now() + 60 * 60 * 1000);
   return {
     event: { en: '', zh: '' }, meal: { en: '', zh: '' }, allergens: { en: '', zh: '' }, storage: { en: 'Keep chilled', zh: '冷藏保存' },
-    building: 'general', total: 10, date: ymd(inOneHour), bookBy: hm(inOneHour), img: 'bento', veg: false,
+    building: 'general', customLocation: '', total: 10, date: ymd(inOneHour), bookBy: hm(inOneHour), img: 'bento', veg: false,
   };
 };
 

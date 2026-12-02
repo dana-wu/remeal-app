@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp, counts } from '../store.jsx';
-import { BUILDINGS, PHOTOS, blankListing, tpe } from '../data.js';
+import { BUILDINGS, PHOTOS, blankListing, tpe, detectBuildingFromText } from '../data.js';
 import { supabase } from '../supabase.js';
 import { NotificationList } from './StudentMore.jsx';
 import { Screen, Header, Btn, Card, Pill, Icon, Food, Globe, OrgTabs, StatusBar, Row, Banner, Toggle, Segmented, Section, Stat, KV } from '../ui.jsx';
@@ -9,10 +9,31 @@ const myListings = state => (state.org ? state.order.map(id => state.listings[id
 const initials = name => (name || '').split(/\s+/).filter(w => /^[A-Z]/.test(w) && !/^(NCCU|Club|Society)$/.test(w)).map(w => w[0]).join('').slice(0, 2) || (name || '?').slice(0, 2);
 const pickupRate = ls => { const c = ls.reduce((a, l) => a + l.collectedCount, 0); const m = ls.filter(l => l.ended || l.closed).reduce((a, l) => a + l.reservations.filter(r => r.status === 'expired').length, 0); return c + m ? Math.round((c / (c + m)) * 100) + '%' : '—'; };
 const fill = o => ({ en: (o.en || '').trim() || (o.zh || '').trim(), zh: (o.zh || '').trim() || (o.en || '').trim() });
-const toPayload = v => { const e = fill(v.event), m = fill(v.meal), a = fill(v.allergens), st = fill(v.storage);
-  return { event_en: e.en, event_zh: e.zh, meal_en: m.en, meal_zh: m.zh, allergens_en: a.en, allergens_zh: a.zh, storage_en: st.en, storage_zh: st.zh,
-    building: v.building, total: v.total, book_by: tpe(v.date, v.bookBy).toISOString(), img: v.img, veg: v.veg }; };
-const formError = (v, t) => (!fill(v.event).en ? t('Enter an event name.', '請填寫活動名稱。') : !fill(v.meal).en ? t('Enter the meal.', '請填寫餐點。')
+
+// 將表單資料轉為資料庫 payload（將主辦方自行輸入的詳細教室／樓層一併保存顯示）
+const toPayload = v => {
+  const e = fill(v.event), m = fill(v.meal), a = fill(v.allergens), st = fill(v.storage);
+  const custom = (v.customLocation || '').trim();
+  return {
+    event_en: custom ? `${e.en}（${custom}）` : e.en,
+    event_zh: custom ? `${e.zh}（${custom}）` : e.zh,
+    meal_en: m.en,
+    meal_zh: m.zh,
+    allergens_en: a.en,
+    allergens_zh: a.zh,
+    storage_en: st.en,
+    storage_zh: st.zh,
+    building: v.building,
+    total: v.total,
+    book_by: tpe(v.date, v.bookBy).toISOString(),
+    img: v.img,
+    veg: v.veg
+  };
+};
+
+const formError = (v, t) => (!fill(v.event).en ? t('Enter an event name.', '請填寫活動名稱。')
+  : !(v.customLocation || '').trim() ? t('Enter a pickup location.', '請填寫領餐地點。')
+  : !fill(v.meal).en ? t('Enter the meal.', '請填寫餐點。')
   : !(tpe(v.date, v.bookBy) > new Date()) ? t('Booking must close in the future.', '預約截止時間必須晚於現在。') : null);
 
 // Create an organizer unit — no review step: publishing works right away
@@ -101,13 +122,49 @@ function ListingForm({ v, set }) {
   const { t, L, lang } = useApp();
   const tx = k => v[k][lang];
   const setTx = (k, val) => set({ ...v, [k]: { ...v[k], [lang]: val } });
+
+  // 即時偵測主辦方自行輸入的領餐地點文字，自動匹配政大大樓與地圖座標
+  const detected = detectBuildingFromText(v.customLocation);
+  const handleLocationInput = raw => {
+    const res = detectBuildingFromText(raw);
+    set({ ...v, customLocation: raw, building: res.matched ? res.key : v.building });
+  };
+
   return <>
     <div className="muted small">ⓘ {t('Fill in English; add Chinese by switching language with the globe. Empty fields copy the other language.', '目前填寫中文；用地球按鈕切換語言可補英文，空白欄位會沿用另一種語言。')}</div>
     <Card><div className="h3">{t('Event', '活動')}</div>
       <label className="field">{t('Event name', '活動名稱')}<input value={tx('event')} onChange={e => setTx('event', e.target.value)} /></label>
       <PhotoPicker v={v} set={set} /></Card>
     <Card><div className="h3">{t('Pickup', '取餐')}</div>
-      <label className="field">{t('Building', '大樓')}<select value={v.building} onChange={e => set({ ...v, building: e.target.value })}>{Object.entries(BUILDINGS).map(([k, b]) => <option key={k} value={k}>{L(b.short)}</option>)}</select></label>
+      <label className="field">
+        {t('Pickup location (Building / Room)', '領餐地點（自行填寫大樓與教室，系統自動定位地圖）')}
+        <input
+          value={v.customLocation || ''}
+          onChange={e => handleLocationInput(e.target.value)}
+          placeholder={t('e.g. General Bldg 270405 / Commerce 1F', '例：綜院 270405、商學院玉山廳、大仁樓 200104')}
+        />
+      </label>
+
+      {/* 即時地圖自動偵測回饋徽章 */}
+      {(v.customLocation || '').trim() ? (
+        <div className="muted small" style={{ marginTop: -4, marginBottom: 8, padding: '8px 12px', borderRadius: 12, background: detected.matched ? 'var(--mint)' : 'var(--accL)', color: detected.matched ? 'var(--p)' : 'var(--accD)', fontWeight: 600 }}>
+          {detected.matched
+            ? `📍 ${t('Auto-pinned on map:', '系統已自動定位至地圖：')}${detected.building.campus === 'uphill' ? t('Uphill', '山上校區') : t('Downhill', '山下校區')} · ${L(detected.building.name)}`
+            : `⚠️ ${t('Building not auto-detected — please select the closest building below for map pin:', '尚未自動辨識所屬大樓，請在下方確認地圖投放大樓：')}`}
+        </div>
+      ) : null}
+
+      <label className="field">
+        {t('Map pin building (auto-selected, adjustable)', '地圖投放大樓（系統自動帶入，亦可手動微調）')}
+        <select value={v.building} onChange={e => set({ ...v, building: e.target.value })}>
+          {Object.entries(BUILDINGS).map(([k, b]) => (
+            <option key={k} value={k}>
+              {b.campus === 'uphill' ? '⛰️ ' : '🏫 '}{L(b.name)}
+            </option>
+          ))}
+        </select>
+      </label>
+
       <div className="rowflex"><label className="field" style={{ flex: 1 }}>{t('Date', '日期')}<input type="date" value={v.date} onChange={e => set({ ...v, date: e.target.value })} /></label>
         <label className="field" style={{ flex: 1 }}>{t('Booking closes', '預約截止')}<input type="time" value={v.bookBy} onChange={e => set({ ...v, bookBy: e.target.value })} /></label></div></Card>
     <Card><div className="h3">{t('Meals', '餐點')}</div>
@@ -132,8 +189,9 @@ export function NewListing() {
 }
 
 export function PreviewListing({ params }) {
-  const { reset, back, t, L, dispatch, state } = useApp(); const v = params.v; const b = BUILDINGS[v.building]; const [busy, setBusy] = useState(false);
+  const { reset, back, t, L, dispatch, state } = useApp(); const v = params.v; const b = BUILDINGS[v.building] || BUILDINGS.general; const [busy, setBusy] = useState(false);
   const p = toPayload(v);
+  const displayLoc = (v.customLocation || '').trim() ? `${L(b.name)} · ${v.customLocation.trim()}` : L(b.short);
   const publish = async () => { setBusy(true); const r = await dispatch({ type: 'publish', data: { ...p, org_id: state.org.id } }); setBusy(false); if (!r.error) reset('listings'); };
   return (
     <Screen bottom={<><Btn disabled={busy} onClick={publish}>{busy ? t('Publishing…', '發布中…') : t('Publish listing', '發布活動')}</Btn><button className="btn link" onClick={back}>{t('Edit details', '修改內容')}</button></>}>
@@ -141,7 +199,7 @@ export function PreviewListing({ params }) {
       <Banner tone="acc" icon="info" title={t('This is how students will see your listing.', '學生會看到這樣的活動頁。')} />
       <Food k={v.img} h={170} />
       <Card><div className="between"><div className="h2">{L({ en: p.event_en, zh: p.event_zh })}</div><Pill>{t(`${v.total} left`, `剩 ${v.total} 份`)}</Pill></div><div className="muted">{L({ en: state.org.name_en, zh: state.org.name_zh })}</div>
-        <Row icon="pin" title={L(b.short)} /><Row icon="clock" title={t(`${v.date} · book by ${v.bookBy} · pick up within 15 min`, `${v.date} · ${v.bookBy} 前預約 · 15 分鐘內取餐`)} /></Card>
+        <Row icon="pin" title={displayLoc} /><Row icon="clock" title={t(`${v.date} · book by ${v.bookBy} · pick up within 15 min`, `${v.date} · ${v.bookBy} 前預約 · 15 分鐘內取餐`)} /></Card>
       <Card><div className="h3">{t('Meals', '餐點')}</div><div className="between"><b>{L({ en: p.meal_en, zh: p.meal_zh })}</b><Pill>{t(`${v.total} portions`, `${v.total} 份`)}</Pill></div><div className="muted small">{L({ en: p.allergens_en, zh: p.allergens_zh })}</div></Card>
     </Screen>
   );
@@ -152,12 +210,13 @@ export function Manage({ params }) {
   const [tab, setTab] = useState('awaiting'); const [confirmEnd, setConfirmEnd] = useState(false);
   const rows = l.reservations.filter(r => (tab === 'awaiting' ? r.status === 'reserved' : r.status === 'collected'));
   const flash = params.flash;
+  const bInfo = BUILDINGS[l.building] || BUILDINGS.general;
   return (
     <Screen tabs={<OrgTabs active="listings" />}>
       <Header title={t('Manage listing', '管理活動')} />
       {flash && <Banner icon="check" title={flash} />}
       {state.flash === 'saved' && <Banner icon="check" title={t('Changes saved', '已儲存變更')} />}
-      <Card><div className="rowflex"><Food k={l.img} h={56} r={12} style={{ width: 56 }} /><div><Pill icon="check">{t('Published', '已發布')}</Pill><b style={{ display: 'block', marginTop: 4 }}>{L(l.event)}</b><div className="muted small">{L(BUILDINGS[l.building].short)} · {t(`closes ${l.bookBy}`, `${l.bookBy} 截止`)}</div></div></div></Card>
+      <Card><div className="rowflex"><Food k={l.img} h={56} r={12} style={{ width: 56 }} /><div><Pill icon="check">{t('Published', '已發布')}</Pill><b style={{ display: 'block', marginTop: 4 }}>{L(l.event)}</b><div className="muted small">{L(bInfo.name)} · {t(`closes ${l.bookBy}`, `${l.bookBy} 截止`)}</div></div></div></Card>
       <div className="stats"><Stat label={t('Available', '可預約')} value={c.available} /><Stat tone="acc" label={t('Reserved', '已預約')} value={c.reserved} /><Stat tone="blue" label={t('Collected', '已領取')} value={c.collected} /></div>
       <Btn icon="scan" onClick={() => nav('scan', { id: l.id })}>{t('Scan pickup code', '掃描取餐碼')}</Btn>
       <Segmented value={tab} onChange={setTab} items={[['awaiting', t(`Awaiting pickup (${c.reserved})`, `待取餐（${c.reserved}）`)], ['collected', t(`Collected (${c.collected})`, `已領取（${c.collected}）`)]]} />
@@ -176,7 +235,12 @@ export function Manage({ params }) {
 
 export function EditListing({ params }) {
   const { state, back, t, dispatch } = useApp(); const l = state.listings[params.id]; const c = counts(l);
-  const [v, setV] = useState({ event: l.event, meal: l.meal, allergens: l.allergens, storage: l.storage, building: l.building, date: l.date, bookBy: l.bookBy, total: l.total, img: l.img, veg: l.veg });
+  const existingCustom = l.customLocation || ((l.event && l.event.zh && l.event.zh.match(/（(.+?)）/)) ? l.event.zh.match(/（(.+?)）/)[1] : (BUILDINGS[l.building] ? BUILDINGS[l.building].short.zh : ''));
+  const cleanEvent = {
+    en: (l.event?.en || '').replace(/（.+?）$/, ''),
+    zh: (l.event?.zh || '').replace(/（.+?）$/, '')
+  };
+  const [v, setV] = useState({ event: cleanEvent, meal: l.meal, allergens: l.allergens, storage: l.storage, building: l.building, customLocation: existingCustom, date: l.date, bookBy: l.bookBy, total: l.total, img: l.img, veg: l.veg });
   const min = c.reserved + c.collected + c.offered;
   const save = async () => { if (v.total < min) return dispatch({ type: 'error', msg: t(`Portions can't go below ${min}.`, `份數不能少於 ${min}。`) });
     const r = await dispatch({ type: 'editListing', id: l.id, data: toPayload(v) }); if (!r.error) back(); };
