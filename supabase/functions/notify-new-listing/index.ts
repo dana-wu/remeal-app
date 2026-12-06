@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
   if (!to.length) return json({ sent: 0 });
 
   const place = BUILDINGS[l.building] ?? l.building;
-  const subject = `【Re:meal】新剩食可以預約：${l.meal_zh}（${l.total} 份）`;
+  const subject = "有剩餘餐點可以預約領取";
   const lines = [
     `活動：${l.event_zh}${org?.name_zh ? `（${org.name_zh}）` : ""}`,
     `餐點：${l.meal_zh} · ${l.total} 份${l.veg ? " · 素食" : ""}`,
@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
   ].filter(Boolean);
   const text = `${lines.join("\n")}\n\n立即預約：${site}\n\n不想收到這類信？到 Re:meal「我的 → 通知」關閉「新活動發布」。`;
   const html = `<div style="font-family:sans-serif;line-height:1.6">
-<h2 style="color:#2f5e57;margin:0 0 8px">有新的剩食可以預約了</h2>
+<h2 style="color:#2f5e57;margin:0 0 8px">有剩餘餐點可以預約領取</h2>
 ${lines.map((x) => `<div>${esc(x)}</div>`).join("")}
 <p><a href="${esc(site)}" style="display:inline-block;background:#2f5e57;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none">打開 Re:meal 預約</a></p>
 <p style="color:#888;font-size:12px">名額有限，先預約先得。不想收到這類信？到 Re:meal「我的 → 通知」關閉「新活動發布」。</p></div>`;
