@@ -116,6 +116,24 @@ select cron.schedule('remeal-tick', '* * * * *', 'select public.tick()');
 
 ---
 
+## 五、新活動 Email 通知（選用）
+
+主辦方一發布活動，就寄信給所有註冊過、沒關掉「新活動發布」通知的人（全部用密件副本，收件人互相看不到）。程式在 `supabase/functions/notify-new-listing/index.ts`，用的是登入信那組 Gmail。
+
+1. **SQL Editor** 執行一次 `supabase/update-004-email-new-listing.sql`。
+2. **Edge Functions → Deploy a new function → Via Editor**：名稱填 `notify-new-listing`，把 `index.ts` 的內容整份貼上 → **Deploy**。
+3. **Edge Functions → Secrets** 新增：
+   - `SMTP_USER`：寄件的 Gmail
+   - `SMTP_PASS`：那個 Gmail 的 16 碼應用程式密碼
+   - `SITE_URL`：`https://dana-wu.github.io/remeal-app/`
+4. **Database → Webhooks → Create a new hook**：
+   - Name `notify-new-listing`；Table `listings`；Events 只勾 **Insert**
+   - Type 選 **Supabase Edge Functions**，Function 選 `notify-new-listing`，Method `POST`
+   - 打開 **Add auth header with service key** → **Create webhook**
+5. 測試：發布一個活動，幾秒內信箱應該收到。沒收到就看 **Edge Functions → notify-new-listing → Logs**。
+
+每個活動只會寄一次。Gmail 一天約 500 封（密件副本每個收件人都算一封），人多時建議改用 Resend／Brevo 的 SMTP，改 `SMTP_HOST`、`SMTP_PORT`（要用 465）、`SMTP_USER`、`SMTP_PASS` 這幾個 Secrets 就好。
+
 ## 系統規則（都在資料庫裡檢查，前端改不掉）
 
 | 規則 | 實作位置 |

@@ -62,6 +62,7 @@ create table public.listings (
   offered_count int not null default 0,
   waiting_count int not null default 0,
   window_notified boolean not null default false,
+  emailed_at timestamptz, -- set once the "new listing" email has gone out (notify-new-listing function)
   created_by uuid references public.profiles on delete set null,
   created_at timestamptz not null default now()
 );
