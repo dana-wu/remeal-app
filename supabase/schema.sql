@@ -516,6 +516,9 @@ alter table public.notifications enable row level security;
 
 -- explicit grants (works even if the project doesn't auto-expose new tables); RLS below still limits rows
 grant usage on schema public to anon, authenticated;
+-- server-side code (Edge Functions) runs as service_role: it bypasses RLS but still needs table privileges
+grant usage on schema public to service_role;
+grant select, insert, update, delete on all tables in schema public to service_role;
 grant select on public.profiles, public.organizations, public.org_members, public.listings, public.reservations, public.waitlist, public.notifications to authenticated;
 
 create policy "own profile" on public.profiles for select to authenticated using (id = auth.uid());
