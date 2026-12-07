@@ -12,7 +12,6 @@ const BUILDINGS: Record<string, string> = {
   siwei: "四維堂 大廳",
   info: "資訊大樓 1F",
 };
-const BATCH = 50; // recipients per email (all in BCC, so nobody sees the others)
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -49,34 +48,54 @@ Deno.serve(async (req) => {
     .map((p) => p.email);
   if (!to.length) return json({ sent: 0 });
 
+  // Plain, personal-looking email (fewer spam signals): event name in the subject, no big button, no sales wording.
   const place = BUILDINGS[l.building] ?? l.building;
-  const subject = "有剩餘餐點可以預約領取";
+  const subject = `${l.event_zh} 有剩餘餐點可以預約領取`;
   const lines = [
-    `活動：${l.event_zh}${org?.name_zh ? `（${org.name_zh}）` : ""}`,
-    `餐點：${l.meal_zh} · ${l.total} 份${l.veg ? " · 素食" : ""}`,
+    `${org?.name_zh ?? "主辦單位"}的「${l.event_zh}」有剩餘餐點：`,
+    `餐點：${l.meal_zh}，共 ${l.total} 份${l.veg ? "（素食）" : ""}`,
     `取餐地點：${place}`,
     `預約截止：${hm(l.book_by)}`,
     l.allergens_zh ? `過敏原：${l.allergens_zh}` : "",
   ].filter(Boolean);
-  const text = `${lines.join("\n")}\n\n立即預約：${site}\n\n不想收到這類信？到 Re:meal「我的 → 通知」關閉「新活動發布」。`;
-  const html = `<div style="font-family:sans-serif;line-height:1.6">
-<h2 style="color:#2f5e57;margin:0 0 8px">有剩餘餐點可以預約領取</h2>
-${lines.map((x) => `<div>${esc(x)}</div>`).join("")}
-<p><a href="${esc(site)}" style="display:inline-block;background:#2f5e57;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none">打開 Re:meal 預約</a></p>
-<p style="color:#888;font-size:12px">名額有限，先預約先得。不想收到這類信？到 Re:meal「我的 → 通知」關閉「新活動發布」。</p></div>`;
+  const footer = "Re:meal 政大剩食媒合平台\n不想收到這類通知，可以到「我的 → 通知」關閉「新活動發布」。";
+  const text = `嗨，\n\n${lines.join("\n")}\n\n預約請到：${site}\n\n${footer}`;
+  const html = `<div style="font-family:sans-serif;line-height:1.7;color:#222">
+<p>嗨，</p>
+<p>${lines.map(esc).join("<br>")}</p>
+<p>預約請到：<a href="${esc(site)}">${esc(site)}</a></p>
+<p style="color:#777;font-size:13px">${esc(footer).replace("\n", "<br>")}</p></div>`;
 
+  // One email per person: each recipient sees only their own address in "To".
   const port = Number(Deno.env.get("SMTP_PORT") ?? 465);
-  const mail = nodemailer.createTransport({ host: Deno.env.get("SMTP_HOST") ?? "smtp.gmail.com", port, secure: port === 465, auth: { user, pass } });
-  let sent = 0;
-  const failed: string[] = [];
-  for (let i = 0; i < to.length; i += BATCH) {
-    const bcc = to.slice(i, i + BATCH);
-    try {
-      await mail.sendMail({ from: `"Re:meal" <${user}>`, to: user, bcc, subject, text, html });
-      sent += bcc.length;
-    } catch (e) {
-      failed.push(String((e as Error).message ?? e));
-    }
+  const mail = nodemailer.createTransport({
+    host: Deno.env.get("SMTP_HOST") ?? "smtp.gmail.com", port, secure: port === 465, auth: { user, pass },
+    pool: true, maxConnections: 3,
+  });
+  const sendAll = async () => {
+    let sent = 0;
+    const failed: string[] = [];
+    await Promise.all(to.map(async (addr) => {
+      try {
+        await mail.sendMail({
+          from: `"Re:meal" <${user}>`, to: addr, subject, text, html,
+          headers: { "List-Unsubscribe": `<mailto:${user}?subject=unsubscribe>` },
+        });
+        sent++;
+      } catch (e) {
+        failed.push(`${addr}: ${String((e as Error).message ?? e)}`);
+      }
+    }));
+    mail.close();
+    console.log(JSON.stringify({ listing: l.id, sent, failed }));
+    return { sent, failed };
+  };
+  // Answer the webhook right away and keep sending in the background (many recipients can take a while).
+  const runtime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
+  if (runtime) {
+    runtime.waitUntil(sendAll());
+    return json({ queued: to.length });
   }
-  return json({ sent, failed }, failed.length && !sent ? 500 : 200);
+  const r = await sendAll();
+  return json(r, r.failed.length && !r.sent ? 500 : 200);
 });
