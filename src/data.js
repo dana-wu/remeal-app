@@ -7,8 +7,11 @@ export const BUILDINGS = {
   info: { pin: { en: 'Info Bldg', zh: '資訊大樓' }, name: { en: 'Information Building', zh: '資訊大樓' }, short: { en: 'Info Bldg · 1F', zh: '資訊大樓 1F' }, campus: 'downhill', x: 893, y: 899 },
 };
 
-// A listing's pickup place: one of BUILDINGS, or text the organizer typed (no map pin)
-export const place = k => BUILDINGS[k] || { custom: true, pin: { en: k, zh: k }, name: { en: k, zh: k }, short: { en: k, zh: k } };
+// A listing's pickup place: one of the old BUILDINGS keys (listings made before map pins), or the text the organizer
+// typed plus an optional map pin { campus, x, y }. custom = no spot on the map.
+export const place = (k, pin) => BUILDINGS[k] || { custom: !pin, pin: { en: k, zh: k }, name: { en: k, zh: k }, short: { en: k, zh: k }, ...(pin ? { campus: pin.campus, x: pin.x, y: pin.y } : {}) };
+export const placeKey = (k, pin) => (BUILDINGS[k] || !pin ? k : `${pin.campus}:${pin.x}:${pin.y}:${k}`);
+export const MAP_CENTER = { downhill: { x: 930, y: 1000 }, uphill: { x: 1300, y: 900 } };
 
 // ── time helpers (all times shown in Taiwan time) ──
 const TZ = 'Asia/Taipei';
@@ -40,7 +43,7 @@ export const blankListing = () => {
   const inOneHour = new Date(Date.now() + 60 * 60 * 1000);
   return {
     event: { en: '', zh: '' }, meal: { en: '', zh: '' }, allergens: { en: '', zh: '' }, storage: { en: 'Keep chilled', zh: '冷藏保存' },
-    building: 'general', total: 10, date: ymd(inOneHour), bookBy: hm(inOneHour), img: 'bento', veg: false,
+    building: '', pin: null, total: 10, date: ymd(inOneHour), bookBy: hm(inOneHour), img: 'bento', veg: false,
   };
 };
 

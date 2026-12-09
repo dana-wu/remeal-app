@@ -171,3 +171,5 @@ textarea { font: inherit; }
 .faq summary::after { content: '+'; color: var(--mut2); font-size: 20px; font-weight: 400; }
 .faq[open] summary::after { content: '−'; }
 .faq p { margin: 0 0 12px; }
+.marker { max-width: 160px; }
+.marker .lbl { overflow: hidden; text-overflow: ellipsis; }

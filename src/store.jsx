@@ -49,7 +49,7 @@ export function build(db, loc, ui) {
     const o = orgById[x.org_id];
     const mine = x.org_id === db.myOrgId;
     listings[x.id] = {
-      id: x.id, owner: x.org_id, img: x.img, building: x.building, veg: x.veg, total: x.total, ended: x.ended,
+      id: x.id, owner: x.org_id, img: x.img, building: x.building, pin: x.pin || null, veg: x.veg, total: x.total, ended: x.ended,
       event: { en: x.event_en, zh: x.event_zh }, meal: { en: x.meal_en, zh: x.meal_zh },
       allergens: { en: x.allergens_en, zh: x.allergens_zh }, storage: { en: x.storage_en, zh: x.storage_zh },
       org: o ? { en: o.name_en, zh: o.name_zh } : { en: '', zh: '' },

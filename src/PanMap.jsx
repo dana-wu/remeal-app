@@ -4,7 +4,8 @@ import { Icon } from './ui.jsx';
 
 // Draggable / zoomable campus map. Drag with mouse or finger, pinch or scroll to zoom.
 // Pins stay the same size on screen; `onPin` only fires on a tap, not at the end of a drag.
-export default function PanMap({ src, pins = [], height = 460, center, zoom = 0.5, alt = '' }) {
+// `onTap({ x, y })` gets a tap on the map itself, in map-image coordinates.
+export default function PanMap({ src, pins = [], height = 460, center, zoom = 0.5, alt = '', onTap }) {
   const box = useRef(null);
   const [vw, setVw] = useState(358);
   const [view, setView] = useState(null); // { s, x, y }
@@ -34,7 +35,7 @@ export default function PanMap({ src, pins = [], height = 460, center, zoom = 0.
   const onDown = e => {
     if (!e.target.closest('.marker')) box.current.setPointerCapture(e.pointerId);
     ptrs.current.set(e.pointerId, local(e));
-    moved.current = false; drag.current = { start: local(e), view, pinch: null };
+    moved.current = false; drag.current = { start: local(e), view, pinch: null, tap: ptrs.current.size === 1 && !e.target.closest('.marker') };
     if (ptrs.current.size === 2) { const [a, b] = [...ptrs.current.values()]; drag.current.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), view }; }
   };
   const onMove = e => {
@@ -49,7 +50,9 @@ export default function PanMap({ src, pins = [], height = 460, center, zoom = 0.
     if (Math.abs(dx) + Math.abs(dy) > 4) moved.current = true;
     const v0 = drag.current.view; setView(clamp({ ...v0, x: v0.x + dx, y: v0.y + dy }));
   };
-  const onUp = e => { ptrs.current.delete(e.pointerId); if (ptrs.current.size === 0) drag.current = null; else drag.current = { start: [...ptrs.current.values()][0], view, pinch: null }; };
+  const onUp = e => {
+    if (onTap && drag.current && drag.current.tap && !moved.current && ptrs.current.size === 1 && view) { const p = local(e); onTap({ x: Math.round((p.x - view.x) / view.s), y: Math.round((p.y - view.y) / view.s) }); }
+    ptrs.current.delete(e.pointerId); if (ptrs.current.size === 0) drag.current = null; else drag.current = { start: [...ptrs.current.values()][0], view, pinch: null }; };
   const onWheel = e => { e.preventDefault(); const p = local(e); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, p.x, p.y); };
   useEffect(() => { const el = box.current; el.addEventListener('wheel', onWheel, { passive: false }); return () => el.removeEventListener('wheel', onWheel); });
 
@@ -60,7 +63,7 @@ export default function PanMap({ src, pins = [], height = 460, center, zoom = 0.
         {pins.map(p => (
           <button key={p.key} className={'marker' + (p.focus ? ' focus' : '')} style={{ left: p.x * view.s + view.x, top: p.y * view.s + view.y }}
             onClick={() => { if (!moved.current && p.onClick) p.onClick(); }}>
-            {p.icon && <Icon n={p.icon} s={12} />}{p.label}{p.count != null && <span className="n">{p.count}</span>}
+            {p.icon && <Icon n={p.icon} s={12} />}<span className="lbl">{p.label}</span>{p.count != null && <span className="n">{p.count}</span>}
           </button>
         ))}
       </>}
