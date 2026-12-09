@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabase.js';
 import { useApp } from '../store.jsx';
-import { place, semesterName, deptName, hm, md } from '../data.js';
+import { place, semesterName, deptName, DEPARTMENTS, hm, md } from '../data.js';
 import { Screen, Header, Btn, Card, Pill, Icon, Food, Globe, StudentTabs, Row, Banner, Toggle, Segmented, Section } from '../ui.jsx';
 
 export function Bookings({ params = {} }) {
@@ -154,8 +154,11 @@ export function Notifications() {
 }
 
 export function Settings() {
-  const { state, dispatch, reset, t, nav } = useApp();
-  const accSub = state.accessibility ? t('Extended pickup time · approved', '延長取餐時間 · 已核准') : state.accessibilityStatus === 'pending' ? t('Extended pickup time · under review', '延長取餐時間 · 審核中') : t('Extended pickup time', '延長取餐時間');
+  const { state, dispatch, reset, t, nav, lang } = useApp();
+  const p = state.profile || {};
+  const year = /^\d{3}/.test(p.student_id || '') ? p.student_id.slice(0, 3) : ''; // class year = first 3 digits of the student ID
+  const deptSub = [p.dept ? deptName(p.dept, lang) : t('Not set', '尚未設定'), year && t(`Class of ${year}`, `${year} 級`)].filter(Boolean).join(' · ');
+  const accSub = state.accessibility ? t('Extended pickup time · approved', '延長取餐時間 · 已核准') : state.accessibilityStatus === 'pending' ? t('Extended pickup time · under review', '延長取餐時間 · 審核中') : t('Needs approval · +5 min to pick up', '需審核 · 通過後取餐時間 +5 分鐘');
   return (
     <Screen>
       <Header title={t('Settings', '設定')} />
@@ -163,8 +166,11 @@ export function Settings() {
       <Section>{t('General', '一般')}</Section>
       <Card><Row icon="bell" title={t('Notifications', '通知')} sub={t('Choose what we tell you about', '選擇要接收的通知')} onClick={() => nav('notifications')} />
         <Row icon="globe" title={t('Language', '語言')} sub={t('English', '繁體中文')} right={<button className="chip" onClick={() => dispatch({ type: 'lang' })}>{t('中文', 'English')}</button>} />
-        <Row icon="access" title={t('Accessibility support', '無障礙支援')} sub={accSub} right={<Toggle on={state.accessibilityStatus !== 'none'} onChange={() => dispatch({ type: 'accessibility' })} />} />
-        <Row icon="user" title={t('Edit profile', '編輯個人資料')} sub={t('Name, student ID, department', '姓名、學號、系所')} onClick={() => nav('verify', { next: 'settings' })} />
+        <Row icon="access" title={t('Accessibility support', '無障礙支援')} sub={<>{accSub}<br />{t('Your disability status is private. Organizers only see extended time.', '你的身心狀況會保密，主辦方只會看到延長時間。')}</>} right={<Toggle on={state.accessibilityStatus !== 'none'} onChange={() => dispatch({ type: 'accessibility' })} />} />
+        <div className="row-pick"><Row icon="list" title={t('Department & year', '系級')} sub={deptSub} onClick={() => {}} />
+          <select aria-label={t('Department', '系所')} value={p.dept || ''} onChange={e => dispatch({ type: 'saveProfile', data: { dept: e.target.value || null } })}>
+            <option value="">{t('Not set', '尚未設定')}</option>{DEPARTMENTS.map(([zh, en]) => <option key={zh} value={zh}>{lang === 'zh' ? zh : en}</option>)}</select></div>
+        <Row icon="user" title={t('Edit profile', '編輯個人資料')} sub={t('Nickname, student ID', '暱稱、學號')} onClick={() => nav('verify', { next: 'settings' })} />
         <Row icon="shield" title={t('Change password', '變更密碼')} sub={state.flash === 'password' ? t('Password saved', '密碼已儲存') : t('Log in without a code', '不用驗證碼就能登入')} onClick={() => nav('password')} /></Card>
       <Section>{t('Account', '帳號')}</Section>
       <Card><Row icon="logout" danger title={t('Log out', '登出')} onClick={async () => { await dispatch({ type: 'logout' }); reset('welcome'); }} /></Card>

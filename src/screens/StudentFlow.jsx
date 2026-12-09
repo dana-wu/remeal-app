@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useApp, counts, addMin } from '../store.jsx';
-import { place, DEPARTMENTS, deptFromStudentId, hm } from '../data.js';
+import { place, deptFromStudentId, hm } from '../data.js';
 import { supabase } from '../supabase.js';
-import { Screen, Header, Btn, Card, Pill, Icon, Logo, Food, Globe, StudentTabs, Row, Banner, KV, QR, Sheet, StatusBar } from '../ui.jsx';
+import { Screen, Header, Btn, Card, Pill, Icon, Logo, Food, Globe, StudentTabs, Row, Banner, QR, Sheet, StatusBar } from '../ui.jsx';
 
 export function Welcome() {
   const { nav, reset, t, dispatch, state } = useApp();
@@ -158,7 +158,7 @@ export function Password({ params = {} }) {
 }
 
 export function Verify({ params = {} }) {
-  const { nav, back, t, state, dispatch, lang } = useApp();
+  const { nav, back, t, state, dispatch } = useApp();
   const p = state.profile || {};
   const local = (state.email || '').split('@')[0];
   const isStudent = /^\d+$/.test(local); // student addresses are the student ID; anything else is staff
@@ -168,15 +168,16 @@ export function Verify({ params = {} }) {
   const needPw = first && !state.hasPassword; // the password is set once; never asked again after that
   const [pw, setPw] = useState('');
   // first time: only a nickname (+ password); kind, student ID and department come from the email
-  const ok = f.name.trim() && (first || (f.dept && (f.kind === 'staff' || f.student_id.trim()))) && (!needPw || pw.length === PW_LEN);
+  const ok = f.name.trim() && (first || f.kind === 'staff' || f.student_id.trim()) && (!needPw || pw.length === PW_LEN);
   const save = async () => {
     // profile first, so it is never lost because of a password problem
-    const r = await dispatch({ type: 'saveProfile', data: { ...f, name: f.name.trim(), student_id: f.student_id.trim() || null, dept: f.dept || null } });
+    // editing later changes only nickname and student ID; department and accessibility live in Settings
+    const data = first ? { ...f, dept: f.dept || null } : {};
+    const r = await dispatch({ type: 'saveProfile', data: { ...data, name: f.name.trim(), student_id: f.student_id.trim() || null } });
     if (r.error) return;
     if (needPw) { const error = await savePassword(pw); if (error) return dispatch({ type: 'error', msg: error.message }); }
     if (!first) back(); else nav('rules', params);
   };
-  const acc = state.accessibilityStatus;
   return (
     <Screen bottom={<Btn disabled={!ok} onClick={save}>{t('Continue', '繼續')}</Btn>}>
       <Header title="" />
@@ -187,20 +188,8 @@ export function Verify({ params = {} }) {
         <label className="field">{t('Nickname', '暱稱')}<input value={f.name} onChange={e => set('name', e.target.value)} autoComplete="nickname" /><span className="muted small">{t('Organizers see this when you pick up.', '取餐時主辦方會看到這個名稱。')}</span></label>
         {needPw && <PwField label={t('Password (6 digits)', '密碼（6 位數字）')} value={pw} onChange={setPw} hint={t('Next time, log in with your email and this password.', '下次用信箱和這組密碼登入，不用再收驗證碼。')} />}
       </> : <>
-      <div className="seg">{[['student', t('Student', '學生')], ['staff', t('Faculty / Staff', '教職員')]].map(([k, l]) => <button key={k} className={f.kind === k ? 'on' : ''} onClick={() => set('kind', k)}>{l}</button>)}</div>
-      <label className="field">{t('NCCU email', '政大信箱')}<div className="search" style={{ color: 'var(--ink)' }}><Icon n="bell" s={16} />{state.email}<span style={{ flex: 1 }} /><Pill icon="check">{t('Verified', '已驗證')}</Pill></div></label>
       <label className="field">{t('Nickname', '暱稱')}<input value={f.name} onChange={e => set('name', e.target.value)} autoComplete="nickname" /></label>
-      {f.kind === 'student' && <label className="field">{t('Student ID', '學號')}<input value={f.student_id} inputMode="numeric" onChange={e => set('student_id', e.target.value)} placeholder="113xxxxxx" /></label>}
-      <label className="field">{t('Department / unit', '系所 / 單位')}<select value={f.dept} onChange={e => set('dept', e.target.value)}><option value="">{t('Choose…', '請選擇…')}</option>{DEPARTMENTS.map(([zh, en]) => <option key={zh} value={zh}>{lang === 'zh' ? zh : en}</option>)}</select></label>
-      <Card>
-        <Row icon="access" title={t('Accessibility support', '無障礙支援')} sub={t('Extended pickup time', '延長取餐時間')} right={<span className={'toggle' + (acc !== 'none' ? ' on' : '')} onClick={() => dispatch({ type: 'accessibility' })}><span /></span>} />
-        {acc !== 'none' && <>
-          <KV k={t('Extra pickup time', '額外取餐時間')} v={t('+5 min / reservation', '每次預約 +5 分鐘')} />
-          <KV k={t('Verified by', '認證單位')} v={t('Resource Room for Students with Disabilities', '身心障礙學生資源教室')} />
-          <div className="between"><span className="muted">{t('Status', '狀態')}</span>{acc === 'approved' ? <Pill icon="check">{t('Approved', '已核准')}</Pill> : <Pill tone="acc" icon="hourglass">{t('Under review', '審核中')}</Pill>}</div>
-        </>}
-      </Card>
-      <p className="muted small">{t('Your disability status is private. Organizers only see extended time.', '你的身心狀況會保密，主辦方只會看到延長時間。')}</p>
+      {f.kind === 'student' && <label className="field">{t('Student ID', '學號')}<input value={f.student_id} inputMode="numeric" onChange={e => set('student_id', e.target.value.replace(/\D/g, ''))} placeholder="113xxxxxx" /></label>}
       </>}
     </Screen>
   );
