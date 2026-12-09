@@ -165,3 +165,9 @@ textarea { font: inherit; }
 .row-pick { position: relative; }
 .row-pick + .row, .row + .row-pick { border-top: 1px solid var(--line); }
 .row-pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.faq + .faq { border-top: 1px solid var(--line); }
+.faq summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; font-weight: 600; cursor: pointer; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: '+'; color: var(--mut2); font-size: 20px; font-weight: 400; }
+.faq[open] summary::after { content: '−'; }
+.faq p { margin: 0 0 12px; }
