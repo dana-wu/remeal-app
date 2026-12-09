@@ -63,6 +63,7 @@ create table public.listings (
   offered_count int not null default 0,
   waiting_count int not null default 0,
   window_notified boolean not null default false,
+  emailed_at timestamptz, -- set once the "new listing" email has gone out (notify-new-listing function)
   created_by uuid references public.profiles on delete set null,
   created_at timestamptz not null default now()
 );
@@ -432,17 +433,30 @@ end $$;
 
 create function public.end_listing(p_id uuid) returns void
 language plpgsql security definer set search_path = public as $$
-declare l listings; done int; missed int;
+declare l listings; done int; missed int; dropped int := 0; r record;
 begin
   select * into l from listings where id = p_id for update;
   if not found or not is_org_member(l.org_id) then raise exception 'NOT_ORGANIZER'; end if;
+  if l.ended then return; end if;
   update listings set ended = true where id = p_id;
-  update waitlist set status = 'expired' where listing_id = p_id and status in ('waiting', 'offered');
+  -- Reservations not yet picked up are cancelled by the organizer: no late-cancel or no-show penalty for the student.
+  for r in update reservations set status = 'cancelled', cancelled_at = now(), late_cancel = false
+           where listing_id = p_id and status = 'reserved' returning user_id loop
+    dropped := dropped + 1;
+    perform notify_user(r.user_id, 'ended', null, 'Event ended · ' || l.meal_en, '活動已結束 · ' || l.meal_zh,
+      'The organizer ended ' || l.event_en || '. Your reservation was cancelled and does not count against you.',
+      '主辦方已結束「' || l.event_zh || '」，你的預約已自動取消，不會計入違規。', p_id);
+  end loop;
+  for r in update waitlist set status = 'expired' where listing_id = p_id and status in ('waiting', 'offered') returning user_id loop
+    perform notify_user(r.user_id, 'ended', 'waitlist', 'Event ended · ' || l.meal_en, '活動已結束 · ' || l.meal_zh,
+      'The organizer ended ' || l.event_en || '. Your waitlist spot was removed.',
+      '主辦方已結束「' || l.event_zh || '」，你的候補已取消。', p_id);
+  end loop;
   perform recount(p_id);
   select count(*) filter (where status = 'collected'), count(*) filter (where status = 'expired') into done, missed from reservations where listing_id = p_id;
   perform notify_org(l.org_id, 'summary', 'orgSummary', 'Event summary · ' || l.event_en, '活動摘要 · ' || l.event_zh,
-    done || ' collected · ' || missed || ' no-shows · ' || round(done * 0.7, 1) || ' kg CO₂e avoided',
-    '已領取 ' || done || ' 份 · 未領取 ' || missed || ' 份 · 減少 ' || round(done * 0.7, 1) || ' kg CO₂e', p_id);
+    done || ' collected · ' || missed || ' no-shows · ' || dropped || ' cancelled at end · ' || round(done * 0.7, 1) || ' kg CO₂e avoided',
+    '已領取 ' || done || ' 份 · 未領取 ' || missed || ' 份 · 結束時取消 ' || dropped || ' 份 · 減少 ' || round(done * 0.7, 1) || ' kg CO₂e', p_id);
 end $$;
 
 create function public.mark_notifications_read() returns void language sql security definer set search_path = public as $$
@@ -454,12 +468,17 @@ create function public.campus_stats() returns json language sql stable security 
 
 create function public.leaderboard() returns json language sql stable security definer set search_path = public as $$
   with c as (
-    select p.id, p.name, coalesce(p.dept, '—') dept, count(*) meals
+    select p.id,
+           -- show names with the middle hidden: 林語蓉 → 林O蓉, 王明 → 王O, 歐陽小明 → 歐OO明
+           case when char_length(p.name) <= 1 then p.name
+                when char_length(p.name) = 2 then left(p.name, 1) || 'O'
+                else left(p.name, 1) || repeat('O', char_length(p.name) - 2) || right(p.name, 1) end as name,
+           coalesce(p.dept, '—') dept, count(*) meals
     from reservations r join profiles p on p.id = r.user_id
     where r.status = 'collected' and r.collected_at >= semester_start() group by p.id
   )
   select json_build_object(
-    'students', coalesce((select json_agg(x) from (select left(name, 1) || '○○' as name, dept, meals, id = auth.uid() as me
+    'students', coalesce((select json_agg(x) from (select name, dept, meals, id = auth.uid() as me
                                                    from c order by meals desc limit 10) x), '[]'),
     'departments', coalesce((select json_agg(x) from (select dept, sum(meals)::int meals from c group by dept order by 2 desc limit 10) x), '[]'))
 $$;
@@ -503,6 +522,9 @@ alter table public.notifications enable row level security;
 
 -- explicit grants (works even if the project doesn't auto-expose new tables); RLS below still limits rows
 grant usage on schema public to anon, authenticated;
+-- server-side code (Edge Functions) runs as service_role: it bypasses RLS but still needs table privileges
+grant usage on schema public to service_role;
+grant select, insert, update, delete on all tables in schema public to service_role;
 grant select on public.profiles, public.organizations, public.org_members, public.listings, public.reservations, public.waitlist, public.notifications to authenticated;
 
 create policy "own profile" on public.profiles for select to authenticated using (id = auth.uid());

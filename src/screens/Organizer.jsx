@@ -195,7 +195,7 @@ export function Manage({ params }) {
       <Btn kind="secondary" icon="edit" onClick={() => nav('editListing', { id: l.id })}>{t('Edit listing', '編輯活動')}</Btn>
       <div className="stats"><Stat label={t('Waitlist', '候補')} value={l.waitlist} /><Stat tone="acc" label={t('Offered', '候補保留中')} value={c.offered} /><Stat tone="blue" label={t('No-shows', '未取餐')} value={l.reservations.filter(r => r.status === 'expired').length} /></div>
       {!l.ended && (confirmEnd
-        ? <Banner tone="red" icon="alert" title={t('End this listing? Students can no longer book or join the waitlist.', '確定結束活動？學生將無法再預約或候補。')}><div className="rowflex" style={{ marginTop: 8 }}><Btn small kind="secondary" onClick={() => setConfirmEnd(false)}>{t('Keep open', '先不要')}</Btn><Btn small kind="danger" onClick={() => { setConfirmEnd(false); dispatch({ type: 'endListing', id: l.id }); }}>{t('End listing', '結束活動')}</Btn></div></Banner>
+        ? <Banner tone="red" icon="alert" title={t('End this listing? Students can no longer book or join the waitlist, and reservations not yet picked up will be cancelled.', '確定結束活動？學生將無法再預約或候補，尚未取餐的預約也會自動取消。')}><div className="rowflex" style={{ marginTop: 8 }}><Btn small kind="secondary" onClick={() => setConfirmEnd(false)}>{t('Keep open', '先不要')}</Btn><Btn small kind="danger" onClick={() => { setConfirmEnd(false); dispatch({ type: 'endListing', id: l.id }); }}>{t('End listing', '結束活動')}</Btn></div></Banner>
         : <button className="btn link red" onClick={() => setConfirmEnd(true)}>{t('End listing', '結束活動')}</button>)}
     </Screen>
   );
@@ -341,7 +341,7 @@ export function OrgProfile() {
         <Btn small kind="secondary" disabled={!email.trim()} onClick={add}>{t('Add', '新增')}</Btn></Card>
       <Card><Row icon="bell" title={t('Notifications', '通知')} sub={t('Choose what we tell you about', '選擇要接收的通知')} onClick={() => nav('orgNotifications')} />
         <Row icon="users" title={t('Student mode', '學生模式')} sub={t('Browse and book meals', '瀏覽並預約餐點')} onClick={() => { dispatch({ type: 'role', role: 'student' }); reset('home'); }} /></Card>
-      <button className="btn link red" onClick={async () => { await dispatch({ type: 'logout' }); reset('welcome'); }}>{t('Log out', '登出')}</button>
+      <button className="btn link red" onClick={async () => { const result = await dispatch({ type: 'logout' }); if (!result.error) reset('welcome'); }}>{t('Log out', '登出')}</button>
     </Screen>
   );
 }

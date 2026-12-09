@@ -47,7 +47,11 @@ Supabase 內建的寄信服務每小時只寄 2 封，而且只寄給 Supabase �
 
 ---
 
-> **已經跑過舊版 schema.sql 的專案**：再到 SQL Editor 執行一次 `supabase/update-001-no-review.sql`（取消審核、自動帶入學號）。
+> **已經跑過舊版 schema.sql 的專案**：依序到 SQL Editor 各執行一次：
+> - `supabase/update-001-no-review.sql`（取消審核、自動帶入學號）
+> - `supabase/update-002-end-listing-cancels.sql`（結束活動時自動取消未取餐的預約並通知學生）
+> - `supabase/update-003-leaderboard-full-names.sql`（排行榜姓名中間遮住，例：林O蓉）
+> - `supabase/update-005-map-pin.sql`（主辦方在校園地圖上標示取餐地點）
 
 ## 二、在自己電腦跑起來
 
@@ -66,7 +70,7 @@ VITE_SUPABASE_ANON_KEY=你的 publishable key
 npm run dev
 ```
 
-打開 <http://localhost:5173>。第一次用「驗證碼登入」→ 填個人資料（學號會自動帶入、設定密碼）→ 開始使用。之後用政大信箱 + 密碼登入，不用再收驗證碼；忘記密碼就再用驗證碼登入，會請你設新密碼。
+打開 <http://localhost:5173>。點「開始使用」後，第一次使用請選「註冊帳號」→ 用寄到政大信箱的驗證碼驗證 → 填寫個人資料、設定密碼。登出後，同一個瀏覽器會帶入上次的信箱，輸入密碼就能登入。換裝置時請輸入政大信箱和密碼。忘記密碼可選「忘記密碼？」接收驗證碼來重設。
 
 ---
 
@@ -112,6 +116,24 @@ select cron.schedule('remeal-tick', '* * * * *', 'select public.tick()');
 ```
 
 ---
+
+## 五、新活動 Email 通知（選用）
+
+主辦方一發布活動，就寄信給所有註冊過、沒關掉「新活動發布」通知的人（全部用密件副本，收件人互相看不到）。程式在 `supabase/functions/notify-new-listing/index.ts`，用的是登入信那組 Gmail。
+
+1. **SQL Editor** 執行一次 `supabase/update-004-email-new-listing.sql`。
+2. **Edge Functions → Deploy a new function → Via Editor**：名稱填 `notify-new-listing`，把 `index.ts` 的內容整份貼上 → **Deploy**。
+3. **Edge Functions → Secrets** 新增：
+   - `SMTP_USER`：寄件的 Gmail
+   - `SMTP_PASS`：那個 Gmail 的 16 碼應用程式密碼
+   - `SITE_URL`：`https://dana-wu.github.io/remeal-app/`
+4. **Database → Webhooks → Create a new hook**：
+   - Name `notify-new-listing`；Table `listings`；Events 只勾 **Insert**
+   - Type 選 **Supabase Edge Functions**，Function 選 `notify-new-listing`，Method `POST`
+   - 打開 **Add auth header with service key** → **Create webhook**
+5. 測試：發布一個活動，幾秒內信箱應該收到。沒收到就看 **Edge Functions → notify-new-listing → Logs**。
+
+每個活動只會寄一次。Gmail 一天約 500 封（密件副本每個收件人都算一封），人多時建議改用 Resend／Brevo 的 SMTP，改 `SMTP_HOST`、`SMTP_PORT`（要用 465）、`SMTP_USER`、`SMTP_PASS` 這幾個 Secrets 就好。
 
 ## 系統規則（都在資料庫裡檢查，前端改不掉）
 

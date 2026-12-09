@@ -74,7 +74,7 @@ export function Profile() {
       </Card>
       <Card><Row icon="users" title={t('Organizer mode', '主辦方模式')} sub={state.orgActive ? t('Switch to publish and manage listings', '切換以發布與管理活動') : t('Create your organization to publish', '建立主辦單位就能發布活動')}
         onClick={() => { if (state.orgActive) { dispatch({ type: 'role', role: 'organizer' }); reset('listings'); } else nav('eligibility'); }} /></Card>
-      <button className="btn link red" onClick={async () => { await dispatch({ type: 'logout' }); reset('welcome'); }}>{t('Log out', '登出')}</button>
+      <button className="btn link red" onClick={async () => { const result = await dispatch({ type: 'logout' }); if (!result.error) reset('welcome'); }}>{t('Log out', '登出')}</button>
     </Screen>
   );
 }
@@ -115,7 +115,7 @@ export function Leaderboard() {
         : tab === 'students'
           ? rows.map((r, i) => <Row key={i} icon={i < 3 ? 'trophy' : 'user'} title={`${i + 1}. ${r.me ? t('You', '你') : r.name}`} sub={deptName(r.dept, lang)} right={<b style={{ color: r.me ? 'var(--p)' : undefined }}>{t(`${r.meals} meals`, `${r.meals} 份`)}</b>} />)
           : rows.map((r, i) => <Row key={r.dept} icon={i < 3 ? 'trophy' : 'users'} title={`${i + 1}. ${deptName(r.dept, lang)}`} right={<b>{t(`${r.meals} meals`, `${r.meals} 份`)}</b>} />)}</Card>
-      <div className="muted small">ⓘ {t('This semester · names are partly hidden for privacy.', '本學期統計 · 為保護隱私，姓名部分隱藏。')}</div>
+      <div className="muted small">ⓘ {t('This semester', '本學期統計')}</div>
     </Screen>
   );
 }
@@ -127,7 +127,7 @@ export function NotificationList() {
   return <>
     {perm === 'default' && <Card><Row icon="bell" title={t('Show alerts on this device', '在這台裝置顯示提醒')} sub={t('Get a pop-up when the app is in the background', 'App 在背景時跳出提醒')} right={<Btn small kind="soft" onClick={() => Notification.requestPermission().then(setPerm)}>{t('Allow', '允許')}</Btn>} /></Card>}
     <div className="h3">{t('Recent', '最近通知')}</div>
-    <Card>{state.notifications.map(n => <Row key={n.id} icon={n.kind === 'offer' ? 'bell' : n.kind === 'expired' ? 'alert' : n.kind === 'reminder' ? 'clock' : 'food'}
+    <Card>{state.notifications.map(n => <Row key={n.id} icon={n.kind === 'offer' ? 'bell' : n.kind === 'expired' || n.kind === 'ended' ? 'alert' : n.kind === 'reminder' ? 'clock' : 'food'}
       title={<>{!n.read && <span className="dot" style={{ background: 'var(--acc)', display: 'inline-block', marginRight: 6 }} />}{L({ en: n.title_en, zh: n.title_zh })}</>}
       sub={`${L({ en: n.body_en, zh: n.body_zh })} · ${md(n.created_at)} ${hm(n.created_at)}`}
       onClick={n.listing_id && state.listings[n.listing_id] ? () => nav(state.role === 'organizer' ? 'manage' : 'meal', { id: n.listing_id }) : undefined} />)}
@@ -175,7 +175,7 @@ export function Settings() {
       <Section>{t('Help', '說明')}</Section>
       <Card><Row icon="info" title={t('FAQ', '常見問題')} sub={t('Booking, pickup, cancelling and more', '預約、取餐、取消等規則')} onClick={() => nav('faq')} /></Card>
       <Section>{t('Account', '帳號')}</Section>
-      <Card><Row icon="logout" danger title={t('Log out', '登出')} onClick={async () => { await dispatch({ type: 'logout' }); reset('welcome'); }} /></Card>
+      <Card><Row icon="logout" danger title={t('Log out', '登出')} onClick={async () => { const result = await dispatch({ type: 'logout' }); if (!result.error) reset('welcome'); }} /></Card>
       <div className="muted small">{t('Students and organizers use the same NCCU account. Switch modes from Profile.', '學生與主辦方使用同一個政大帳號，可在「我的」切換模式。')}</div>
     </Screen>
   );

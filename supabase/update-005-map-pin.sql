@@ -1,4 +1,4 @@
--- Update for projects that already ran schema.sql before 2026-12-09.
+-- Update for projects that already ran schema.sql before 2026-12-09 (run after update-004).
 -- Paste into Supabase → SQL Editor → Run (once).
 -- Organizers mark the pickup spot by tapping the campus map: listings get a `pin` { campus, x, y }.
 
