@@ -26,6 +26,27 @@ export function Welcome() {
 }
 
 const DOMAINS = ['nccu.edu.tw', 'g.nccu.edu.tw'];
+const CODE_LEN = 6; // matches "Email OTP Length" in the Supabase dashboard
+
+// One real input laid over CODE_LEN boxes, so typing, paste, autofill and backspace all behave like a normal field.
+function CodeBoxes({ value, onChange, onDone }) {
+  const [focus, setFocus] = useState(false);
+  const set = raw => {
+    const v = raw.replace(/\D/g, '').slice(0, CODE_LEN);
+    onChange(v);
+    if (v.length === CODE_LEN && v !== value) onDone(v);
+  };
+  return (
+    <div className="otp-boxes">
+      {Array.from({ length: CODE_LEN }, (_, i) => (
+        <span key={i} className={'otp-box' + (focus && i === Math.min(value.length, CODE_LEN - 1) ? ' on' : '')}>{value[i] || ''}</span>
+      ))}
+      <input inputMode="numeric" autoComplete="one-time-code" maxLength={CODE_LEN} value={value} aria-label="code"
+        onChange={e => set(e.target.value)} onCompositionEnd={e => set(e.target.value)}
+        onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} />
+    </div>
+  );
+}
 // Returning users: email + password. First time / forgot password: one-time code from email.
 export function Login({ params = {} }) {
   const { nav, reset, t, dispatch, refresh } = useApp();
@@ -56,9 +77,9 @@ export function Login({ params = {} }) {
     if (error) return err(error.message.includes('Database error') ? t('Please use your NCCU email.', '請使用政大信箱。') : error.message);
     setSent(true);
   };
-  const verify = async () => {
+  const verify = async (token = code) => {
     setBusy(true);
-    const { error } = await supabase.auth.verifyOtp({ email: mail, token: code.trim(), type: 'email' });
+    const { error } = await supabase.auth.verifyOtp({ email: mail, token: token.trim(), type: 'email' });
     if (error) { setBusy(false); return err(t('Wrong or expired code. Try again.', '驗證碼錯誤或已過期，請再試一次。')); }
     done(true);
   };
@@ -77,9 +98,9 @@ export function Login({ params = {} }) {
         <p className="muted">{t('We’ll email you a one-time code. After this you can log in with your password.', '我們會寄一組一次性驗證碼到你的政大信箱，之後就能直接用密碼登入。')}</p>
         {emailField}
         {!sent ? <Btn disabled={busy || !email.trim()} onClick={send}>{busy ? t('Sending…', '寄送中…') : t('Send login code', '寄送驗證碼')}</Btn> : <>
-          <label className="field">{t('Code from your email', '信件中的驗證碼')}<input className="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={10} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} /></label>
+          <label className="field">{t('Code from your email', '信件中的驗證碼')}<CodeBoxes value={code} onChange={setCode} onDone={v => !busy && verify(v)} /></label>
           <div className="muted small">{t('Check your inbox: type the code here, or tap the link in the email on this device.', '請查看信箱：在這裡輸入驗證碼，或在這台裝置上點信中的連結。')}</div>
-          <Btn disabled={busy || code.length < 6} onClick={verify}>{busy ? t('Checking…', '驗證中…') : t('Log in', '登入')}</Btn>
+          <Btn disabled={busy || code.length < CODE_LEN} onClick={() => verify()}>{busy ? t('Checking…', '驗證中…') : t('Log in', '登入')}</Btn>
           <button className="btn link" onClick={() => { setSent(false); setCode(''); }}>{t('Use a different email', '換一個信箱')}</button>
         </>}
         <button className="btn link" onClick={() => { setMode('password'); setSent(false); setCode(''); }}>{t('I have a password', '我已經有密碼了')}</button>
