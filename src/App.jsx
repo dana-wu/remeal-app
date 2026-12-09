@@ -10,7 +10,7 @@ import { Logo, Icon } from './ui.jsx';
 const ROUTES = {
   welcome: S.Welcome, login: S.Login, password: S.Password, verify: S.Verify, rules: S.Rules, home: S.Home, meal: S.Meal, review: S.Review,
   pass: S.Pass, collectedMoment: S.CollectedMoment, mealCollected: S.MealCollected, joinWait: S.JoinWait, waitStatus: S.WaitStatus,
-  bookings: M.Bookings, profile: M.Profile, impact: M.Impact, leaderboard: M.Leaderboard, notifications: M.Notifications, settings: M.Settings,
+  bookings: M.Bookings, profile: M.Profile, impact: M.Impact, leaderboard: M.Leaderboard, notifications: M.Notifications, settings: M.Settings, faq: M.Faq,
   map: P.MapScreen, buildingList: P.BuildingList, pickupLocation: P.PickupLocation,
   eligibility: O.Eligibility, listings: O.Listings, newListing: O.NewListing, previewListing: O.PreviewListing, manage: O.Manage,
   editListing: O.EditListing, scan: O.Scan, scanResult: O.ScanResult, listMode: O.ListMode, orgProfile: O.OrgProfile, orgNotifications: O.OrgNotifications,

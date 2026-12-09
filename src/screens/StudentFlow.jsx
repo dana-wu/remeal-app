@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useApp, counts, addMin } from '../store.jsx';
-import { place, DEPARTMENTS, hm } from '../data.js';
+import { place, deptFromStudentId, hm } from '../data.js';
 import { supabase } from '../supabase.js';
 import { Screen, Header, Btn, Card, Pill, Icon, Logo, Food, Globe, StudentTabs, Row, Banner, KV, QR, Sheet, StatusBar } from '../ui.jsx';
 
@@ -37,13 +37,42 @@ export function Welcome() {
 }
 
 const DOMAINS = ['nccu.edu.tw', 'g.nccu.edu.tw'];
+const CODE_LEN = 6; // matches "Email OTP Length" in the Supabase dashboard
+const MAIL_SUFFIX = '@g.nccu.edu.tw'; // students type only their ID; a full address (staff) is used as typed
+const toMail = v => { const x = v.trim().toLowerCase(); return !x ? '' : x.includes('@') ? x : x + MAIL_SUFFIX; };
+const PW_LEN = 6; // passwords are exactly 6 digits
+const pwDigits = v => v.replace(/\D/g, '').slice(0, PW_LEN);
+const PwField = ({ label, value, onChange, hint }) => (
+  <label className="field">{label}<input type="password" inputMode="numeric" autoComplete="new-password" maxLength={PW_LEN} value={value}
+    onChange={e => onChange(pwDigits(e.target.value))} onCompositionEnd={e => onChange(pwDigits(e.target.value))} />{hint && <span className="muted small">{hint}</span>}</label>
+);
+
+// One real input laid over CODE_LEN boxes, so typing, paste, autofill and backspace all behave like a normal field.
+function CodeBoxes({ value, onChange, onDone }) {
+  const [focus, setFocus] = useState(false);
+  const set = raw => {
+    const v = raw.replace(/\D/g, '').slice(0, CODE_LEN);
+    onChange(v);
+    if (v.length === CODE_LEN && v !== value) onDone(v);
+  };
+  return (
+    <div className="otp-boxes">
+      {Array.from({ length: CODE_LEN }, (_, i) => (
+        <span key={i} className={'otp-box' + (focus && i === Math.min(value.length, CODE_LEN - 1) ? ' on' : '')}>{value[i] || ''}</span>
+      ))}
+      <input inputMode="numeric" autoComplete="one-time-code" maxLength={CODE_LEN} value={value} aria-label="code"
+        onChange={e => set(e.target.value)} onCompositionEnd={e => set(e.target.value)}
+        onFocus={() => setFocus(true)} onBlur={() => setFocus(false)} />
+    </div>
+  );
+}
 export function Login({ params = {} }) {
   const { replace, reset, t, dispatch, refresh, state } = useApp();
   const [mode, setMode] = useState('password');
-  const [email, setEmail] = useState(state.lastEmail); const [pw, setPw] = useState(''); const [code, setCode] = useState('');
+  const [email, setEmail] = useState((state.lastEmail || '').replace(MAIL_SUFFIX, '')); const [pw, setPw] = useState(''); const [code, setCode] = useState('');
   const [sent, setSent] = useState(false); const [busy, setBusy] = useState(false);
   const [authenticatedBy, setAuthenticatedBy] = useState(null);
-  const mail = email.trim().toLowerCase();
+  const mail = toMail(email);
   const okDomain = DOMAINS.includes(mail.split('@')[1] || '');
   const err = msg => dispatch({ type: 'error', msg });
   const done = async viaCode => {
@@ -73,10 +102,10 @@ export function Login({ params = {} }) {
     if (error) return err(error.message.includes('Database error') ? t('Please use your NCCU email.', '請使用政大信箱。') : error.message);
     setSent(true);
   };
-  const verify = async () => {
+  const verify = async (token = code) => {
     if (busy) return;
     setBusy(true);
-    const { error } = await supabase.auth.verifyOtp({ email: mail, token: code.trim(), type: 'email' });
+    const { error } = await supabase.auth.verifyOtp({ email: mail, token: token.trim(), type: 'email' });
     if (error) { setBusy(false); return err(t('Wrong or expired code. Try again.', '驗證碼錯誤或已過期，請再試一次。')); }
     await done(true);
   };
@@ -86,7 +115,10 @@ export function Login({ params = {} }) {
     setCode('');
     setPw('');
   };
-  const emailField = <label className="field">{t('NCCU email', '政大信箱')}<input type="email" inputMode="email" autoComplete="username" value={email} disabled={sent} onChange={e => setEmail(e.target.value)} placeholder="113xxxxxx@g.nccu.edu.tw" /></label>;
+  const emailField = <label className="field">{t('NCCU email', '政大信箱')}<div className={'mail-field' + (sent ? ' off' : '')}>
+    <input type="email" inputMode="email" autoComplete="username" autoCapitalize="none" value={email} disabled={sent} onChange={e => setEmail(e.target.value.trim())} placeholder="113xxxxxx" />
+    {!email.includes('@') && <span className="suffix">{MAIL_SUFFIX}</span>}</div>
+    <span className="muted small">{t('Students: type your student ID. Staff: type your full email.', '學生輸入學號即可；教職員請輸入完整信箱。')}</span></label>;
   return (
     <Screen>
       <Header title="" />
@@ -107,9 +139,9 @@ export function Login({ params = {} }) {
           : t('Enter the code sent to your registered email to set a new password.', '請輸入寄到你註冊信箱的驗證碼，再設定新密碼。')}</p>
         {emailField}
         {!sent ? <Btn disabled={busy || !email.trim()} onClick={send}>{busy ? t('Sending…', '寄送中…') : t('Send verification code', '寄送驗證碼')}</Btn> : <>
-          <label className="field">{t('Code from your email', '信件中的驗證碼')}<input className="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={10} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} /></label>
+          <label className="field">{t('Code from your email', '信件中的驗證碼')}<CodeBoxes value={code} onChange={setCode} onDone={v => !busy && verify(v)} /></label>
           <div className="muted small">{t('Check your inbox and enter the verification code here.', '請查看信箱，並在這裡輸入驗證碼。')}</div>
-          <Btn disabled={busy || code.length < 6} onClick={verify}>{busy ? t('Checking…', '驗證中…') : t('Verify email', '驗證信箱')}</Btn>
+          <Btn disabled={busy || code.length < CODE_LEN} onClick={() => verify()}>{busy ? t('Checking…', '驗證中…') : t('Verify email', '驗證信箱')}</Btn>
           <button className="btn link" disabled={busy} onClick={() => { setSent(false); setCode(''); }}>{t('Use a different email', '換一個信箱')}</button>
         </>}
         <button className="btn link" disabled={busy} onClick={() => changeMode('password')}>{t('I have a password', '我已經有密碼了')}</button>
@@ -134,7 +166,7 @@ async function savePassword(pw) {
 export function Password({ params = {} }) {
   const { reset, back, t, dispatch } = useApp();
   const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [busy, setBusy] = useState(false);
-  const ok = pw.length >= 6 && pw === pw2;
+  const ok = pw.length === PW_LEN && pw === pw2;
   const finish = () => (params.fromLogin ? (dispatch({ type: 'role', role: 'student' }), reset('home')) : back());
   const save = async () => {
     setBusy(true);
@@ -147,25 +179,29 @@ export function Password({ params = {} }) {
     <Screen bottom={<Btn disabled={!ok || busy} onClick={save}>{busy ? t('Saving…', '儲存中…') : t('Save password', '儲存密碼')}</Btn>}>
       <Header title={t('Set password', '設定密碼')} />
       <p className="muted">{t('Next time, log in with your NCCU email and this password — no code needed.', '下次用政大信箱和這組密碼就能登入，不用再收驗證碼。')}</p>
-      <label className="field">{t('New password (at least 6 characters)', '新密碼（至少 6 個字元）')}<input type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} /></label>
-      <label className="field">{t('Confirm password', '再輸入一次')}<input type="password" autoComplete="new-password" value={pw2} onChange={e => setPw2(e.target.value)} /></label>
+      <PwField label={t('New password (6 digits)', '新密碼（6 位數字）')} value={pw} onChange={setPw} />
+      <PwField label={t('Confirm password', '再輸入一次')} value={pw2} onChange={setPw2} />
       {pw2 && pw !== pw2 && <div className="small" style={{ color: 'var(--red)' }}>{t('Passwords don’t match.', '兩次輸入的密碼不一樣。')}</div>}
     </Screen>
   );
 }
 
 export function Verify({ params = {} }) {
-  const { replace, back, t, state, dispatch, lang } = useApp();
+  const { replace, back, t, state, dispatch } = useApp();
   const p = state.profile || {};
-  const [f, setF] = useState({ kind: p.kind || 'student', name: p.name || '', student_id: p.student_id || (state.email || '').split('@')[0], dept: p.dept || '' });
+  const local = (state.email || '').split('@')[0];
+  const isStudent = /^\d+$/.test(local); // student addresses are the student ID; anything else is staff
+  const [f, setF] = useState({ kind: p.kind || (isStudent ? 'student' : 'staff'), name: p.name || '', student_id: p.student_id || (isStudent ? local : ''), dept: p.dept || (isStudent ? deptFromStudentId(local) : '') });
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
   const first = params.next !== 'settings';
   const needPw = first && !state.hasPassword && !params.passwordAuthenticated;
   const [pw, setPw] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [busy, setBusy] = useState(false);
-  const ok = f.name.trim() && f.dept && (f.kind === 'staff' || f.student_id.trim())
-    && (!needPw || (pw.length >= 6 && pw === confirmation));
+  // first time: only a nickname (+ password); kind, student ID and department come from the email.
+  // Editing later: nickname and student ID; department and accessibility live in Settings.
+  const ok = f.name.trim() && (first || f.kind === 'staff' || f.student_id.trim())
+    && (!needPw || (pw.length === PW_LEN && pw === confirmation));
   const save = async () => {
     if (!ok || busy) return;
     setBusy(true);
@@ -175,36 +211,29 @@ export function Verify({ params = {} }) {
         const error = await savePassword(pw);
         if (error) return dispatch({ type: 'error', msg: error.message });
       }
-      const r = await dispatch({ type: 'saveProfile', data: { ...f, name: f.name.trim(), student_id: f.student_id.trim() } });
+      const data = first ? { ...f, dept: f.dept || null } : {};
+      const r = await dispatch({ type: 'saveProfile', data: { ...data, name: f.name.trim(), student_id: f.student_id.trim() || null } });
       if (r.error) return;
       if (!first) back(); else replace('rules', params);
     } finally {
       setBusy(false);
     }
   };
-  const acc = state.accessibilityStatus;
   return (
     <Screen bottom={<Btn disabled={!ok || busy} onClick={save}>{busy ? t('Saving…', '儲存中…') : t('Continue', '繼續')}</Btn>}>
       <Header title="" />
       <div className="rowflex"><Logo s={44} /><div><div className="muted small">Re:meal · NCCU</div><div className="h2">{first ? t('Complete your registration', '完成註冊') : t('Edit profile', '編輯個人資料')}</div></div></div>
-      <p className="muted">{t('Re:meal is open to NCCU students, faculty and staff only.', 'Re:meal 僅開放政大學生與教職員使用。')}</p>
-      <div className="seg">{[['student', t('Student', '學生')], ['staff', t('Faculty / Staff', '教職員')]].map(([k, l]) => <button key={k} className={f.kind === k ? 'on' : ''} onClick={() => set('kind', k)}>{l}</button>)}</div>
-      <label className="field">{t('NCCU email', '政大信箱')}<div className="search" style={{ color: 'var(--ink)' }}><Icon n="bell" s={16} />{state.email}<span style={{ flex: 1 }} /><Pill icon="check">{t('Verified', '已驗證')}</Pill></div></label>
-      <label className="field">{t('Name', '姓名')}<input value={f.name} onChange={e => set('name', e.target.value)} autoComplete="name" /></label>
-      {f.kind === 'student' && <label className="field">{t('Student ID', '學號')}<input value={f.student_id} inputMode="numeric" onChange={e => set('student_id', e.target.value)} placeholder="113xxxxxx" /></label>}
-      {needPw && <label className="field">{t('Set a password (at least 6 characters)', '設定密碼（至少 6 個字元）')}<input type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} /><span className="muted small">{t('Next time, log in with your email and this password.', '下次用信箱和這組密碼登入，不用再收驗證碼。')}</span></label>}
-      {needPw && <label className="field">{t('Confirm password', '再輸入一次密碼')}<input type="password" autoComplete="new-password" value={confirmation} onChange={e => setConfirmation(e.target.value)} /></label>}
-      {needPw && confirmation && pw !== confirmation && <div className="small" style={{ color: 'var(--red)' }}>{t('Passwords don’t match.', '兩次輸入的密碼不一樣。')}</div>}
-      <label className="field">{t('Department / unit', '系所 / 單位')}<select value={f.dept} onChange={e => set('dept', e.target.value)}><option value="">{t('Choose…', '請選擇…')}</option>{DEPARTMENTS.map(([zh, en]) => <option key={zh} value={zh}>{lang === 'zh' ? zh : en}</option>)}</select></label>
-      <Card>
-        <Row icon="access" title={t('Accessibility support', '無障礙支援')} sub={t('Extended pickup time', '延長取餐時間')} right={<span className={'toggle' + (acc !== 'none' ? ' on' : '')} onClick={() => dispatch({ type: 'accessibility' })}><span /></span>} />
-        {acc !== 'none' && <>
-          <KV k={t('Extra pickup time', '額外取餐時間')} v={t('+5 min / reservation', '每次預約 +5 分鐘')} />
-          <KV k={t('Verified by', '認證單位')} v={t('Resource Room for Students with Disabilities', '身心障礙學生資源教室')} />
-          <div className="between"><span className="muted">{t('Status', '狀態')}</span>{acc === 'approved' ? <Pill icon="check">{t('Approved', '已核准')}</Pill> : <Pill tone="acc" icon="hourglass">{t('Under review', '審核中')}</Pill>}</div>
-        </>}
-      </Card>
-      <p className="muted small">{t('Your disability status is private. Organizers only see extended time.', '你的身心狀況會保密，主辦方只會看到延長時間。')}</p>
+      {first ? <>
+        <p className="muted">{t('Pick a nickname and a 6-digit password, and you’re ready to go.', '設定暱稱和 6 位數密碼，就可以開始使用。')}</p>
+        <label className="field">{t('NCCU email', '政大信箱')}<div className="search" style={{ color: 'var(--ink)' }}><Icon n="bell" s={16} />{state.email}<span style={{ flex: 1 }} /><Pill icon="check">{t('Verified', '已驗證')}</Pill></div></label>
+        <label className="field">{t('Nickname', '暱稱')}<input value={f.name} onChange={e => set('name', e.target.value)} autoComplete="nickname" /><span className="muted small">{t('Organizers see this when you pick up.', '取餐時主辦方會看到這個名稱。')}</span></label>
+        {needPw && <PwField label={t('Password (6 digits)', '密碼（6 位數字）')} value={pw} onChange={setPw} hint={t('Next time, log in with your email and this password.', '下次用信箱和這組密碼登入，不用再收驗證碼。')} />}
+        {needPw && <PwField label={t('Confirm password', '再輸入一次密碼')} value={confirmation} onChange={setConfirmation} />}
+        {needPw && confirmation && pw !== confirmation && <div className="small" style={{ color: 'var(--red)' }}>{t('Passwords don’t match.', '兩次輸入的密碼不一樣。')}</div>}
+      </> : <>
+        <label className="field">{t('Nickname', '暱稱')}<input value={f.name} onChange={e => set('name', e.target.value)} autoComplete="nickname" /></label>
+        {f.kind === 'student' && <label className="field">{t('Student ID', '學號')}<input value={f.student_id} inputMode="numeric" onChange={e => set('student_id', e.target.value.replace(/\D/g, ''))} placeholder="113xxxxxx" /></label>}
+      </>}
     </Screen>
   );
 }
@@ -233,7 +262,7 @@ export function MealCard({ l, onOpen }) {
       <div style={{ padding: '4px 16px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div className="between"><div className="h3" style={{ fontSize: 17 }}>{L(l.event)}</div>{full ? <Pill tone="red">{t(`Full · ${l.waitlist} waiting`, `已額滿 · ${l.waitlist} 人候補`)}</Pill> : <Pill>{t(`${c.available} left`, `剩 ${c.available} 份`)}</Pill>}</div>
         <div className="muted">{L(l.org)} · {L(l.meal)}</div>
-        <div className="between"><div className="muted rowflex" style={{ gap: 4 }}><Icon n="pin" s={14} />{L(place(l.building).short)} · <Icon n="clock" s={14} />{t(`Book by ${l.bookBy}`, `${l.bookBy} 前預約`)}</div></div>
+        <div className="between"><div className="muted rowflex" style={{ gap: 4 }}><Icon n="pin" s={14} />{L(place(l.building, l.pin).short)} · <Icon n="clock" s={14} />{t(`Book by ${l.bookBy}`, `${l.bookBy} 前預約`)}</div></div>
       </div>
     </Card>
   );
@@ -247,7 +276,7 @@ export function Home() {
   const offer = state.waitlist && state.waitlist.offered ? state.waitlist : null;
   const list = state.order.map(id => state.listings[id]).filter(l => !l.ended && !l.closed)
     .filter(l => f === 'all' || (f === 'veg' ? l.veg : true))
-    .filter(l => !q || [L(l.event), L(l.meal), L(place(l.building).name)].join(' ').toLowerCase().includes(q.toLowerCase()));
+    .filter(l => !q || [L(l.event), L(l.meal), L(place(l.building, l.pin).name)].join(' ').toLowerCase().includes(q.toLowerCase()));
   return (
     <Screen tabs={<StudentTabs active="home" />}>
       <div className="between">
@@ -276,7 +305,7 @@ export function Meal({ params }) {
   const myB = state.booking && state.booking.status === 'reserved' ? state.booking : null;
   const onWait = state.waitlist && state.waitlist.status === 'waiting' && state.waitlist.listingId === l.id;
   const offer = onWait && state.waitlist.offered;
-  const bld = place(l.building);
+  const bld = place(l.building, l.pin);
   let bottom;
   if (myB && myB.listingId === l.id) bottom = <Btn icon="qr" onClick={() => nav('pass')}>{t('View pickup pass', '查看取餐證')}</Btn>;
   else if (offer && !myB) bottom = <><Btn onClick={() => nav('review', { id: l.id })}>{t('Book your portion', '預約保留給你的餐點')}</Btn><div className="muted small" style={{ textAlign: 'center' }}>{t(`Held for you until ${hm(state.waitlist.offeredUntil)}`, `為你保留到 ${hm(state.waitlist.offeredUntil)}`)}</div></>;
@@ -330,7 +359,7 @@ export function Review({ params }) {
       <Header title={t('Review booking', '確認預約內容')} />
       <Card>
         <div className="rowflex"><Food k={l.img} h={56} r={12} style={{ width: 56 }} /><div><b>{L(l.meal)} × 1</b><div className="muted small">{L(l.event)}</div><div className="muted small">{L(l.org)}</div></div></div>
-        <KV k={t('Pickup location', '取餐地點')} v={L(place(l.building).short)} />
+        <KV k={t('Pickup location', '取餐地點')} v={L(place(l.building, l.pin).short)} />
         <div className="field">{t('Estimated arrival', '預計抵達')}<div className="chips">{options.map(o => <button key={o} className={'chip' + (o === a ? ' on' : '')} onClick={() => setArrive(o)}>{hm(o)}</button>)}</div>{!options.length && <span>{t('Booking has closed.', '已截止預約。')}</span>}</div>
         <KV k={t('Pick up by', '取餐期限')} v={pickupBy} />
         {state.accessibility && <div className="small" style={{ color: 'var(--accD)', textAlign: 'right' }}>{t('Includes +5 min extended time', '含延長 5 分鐘')}</div>}
@@ -360,7 +389,7 @@ export function Pass() {
   const cd = useCountdown(b && b.deadline);
   useEffect(() => { if (b && b.status === 'collected' && !b.seen) replace('collectedMoment'); }, [b && b.status]);
   if (!b || b.status === 'cancelled') return <NoPass />;
-  const l = state.listings[b.listingId]; if (!l) return <NoPass />; const bld = place(l.building);
+  const l = state.listings[b.listingId]; if (!l) return <NoPass />; const bld = place(l.building, l.pin);
   if (b.status === 'expired' || (b.status === 'reserved' && cd.expired)) return <Expired l={l} b={b} />;
   if (b.status === 'collected') return <Record />;
   const late = Date.now() - b.bookedAt > 5 * 60 * 1000;
@@ -432,7 +461,7 @@ export function CollectedMoment() {
         <div className="check-big"><div><Icon n="check" s={48} c="#2D605B" w={3} /></div></div>
         <div style={{ fontSize: 34, fontWeight: 800 }}>{t('Collected!', '已領取！')}</div>
         <div style={{ opacity: .85 }}>{b.collectedAt} · {t(`checked in by ${L(l.org)}`, `由主辦方 ${L(l.org)} 核銷`)}</div>
-        <div style={{ background: 'rgba(255,255,255,.14)', borderRadius: 16, padding: '14px 22px', textAlign: 'center' }}><b style={{ fontSize: 20 }}>{L(l.meal)} × 1</b><div className="small" style={{ opacity: .8 }}>{L(l.event)} · {L(place(l.building).short)}</div></div>
+        <div style={{ background: 'rgba(255,255,255,.14)', borderRadius: 16, padding: '14px 22px', textAlign: 'center' }}><b style={{ fontSize: 20 }}>{L(l.meal)} × 1</b><div className="small" style={{ opacity: .8 }}>{L(l.event)} · {L(place(l.building, l.pin).short)}</div></div>
       </div>
       <div className="small" style={{ textAlign: 'center', paddingBottom: 40, opacity: .8 }}>{t('Showing your pickup record…', '即將顯示領取紀錄…')}</div>
     </div>
@@ -499,7 +528,7 @@ export function WaitStatus() {
       {!w.offered && <Card className="mint" style={{ alignItems: 'center', textAlign: 'center' }}>
         <div style={{ width: 88, height: 88, borderRadius: 99, background: 'var(--p)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 30, fontWeight: 800 }}>#{w.position}</div>
         <div className="h2">{t(`You're #${w.position} in line`, `你是候補第 ${w.position} 位`)}</div><Pill tone="gray">{t('No meal reserved yet', '尚未保留餐點')}</Pill></Card>}
-      <Card><div className="rowflex"><Food k={l.img} h={56} r={12} style={{ width: 56 }} /><div className="grow"><b>{L(l.meal)}</b><div className="muted small">{L(l.event)}</div><div className="muted small">{L(place(l.building).short)}</div></div><button className="btn link" onClick={() => nav('pickupLocation', { id: l.id })}>{t('View location', '查看位置')}</button></div>
+      <Card><div className="rowflex"><Food k={l.img} h={56} r={12} style={{ width: 56 }} /><div className="grow"><b>{L(l.meal)}</b><div className="muted small">{L(l.event)}</div><div className="muted small">{L(place(l.building, l.pin).short)}</div></div><button className="btn link" onClick={() => nav('pickupLocation', { id: l.id })}>{t('View location', '查看位置')}</button></div>
         <KV k={t('Allergens', '過敏原')} v={L(l.allergens)} /></Card>
       <Card><div className="h3">{t('What happens next', '接下來的流程')}</div>
         <div className="muted">1 · {t('We’ll notify you when a portion becomes available.', '有餐點釋出時，我們會通知你。')}</div>

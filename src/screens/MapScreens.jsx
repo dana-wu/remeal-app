@@ -1,18 +1,21 @@
 import { useState } from 'react';
 import { useApp, counts } from '../store.jsx';
-import { BUILDINGS, place } from '../data.js';
+import { place, placeKey, MAP_CENTER } from '../data.js';
 import PanMap from '../PanMap.jsx';
 import { Screen, Header, Btn, Card, Pill, Icon, Food, Globe, StudentTabs, Sheet, Segmented, Banner, Toggle, Row } from '../ui.jsx';
 
 
-function useListingsByBuilding(filters) {
+// Open listings grouped by where they are on the map: { key: { b: place, list } }. Listings without a pin are left out.
+function useListingsByPlace(filters) {
   const { state } = useApp();
   const by = {};
   for (const id of state.order) {
     const l = state.listings[id]; if (l.ended) continue;
     if (filters.veg && !l.veg) continue;
     if (filters.available && counts(l).available === 0) continue;
-    (by[l.building] = by[l.building] || []).push(l);
+    const b = place(l.building, l.pin); if (b.custom) continue;
+    const k = placeKey(l.building, l.pin);
+    (by[k] = by[k] || { b, list: [] }).list.push(l);
   }
   return by;
 }
@@ -23,8 +26,8 @@ export function MapScreen() {
   const [sel, setSel] = useState(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState({ veg: false, available: false });
-  const by = useListingsByBuilding(filters);
-  const pins = Object.entries(BUILDINGS).filter(([k, b]) => b.campus === campus && by[k]);
+  const by = useListingsByPlace(filters);
+  const pins = Object.entries(by).filter(([, g]) => g.b.campus === campus);
   const nFilters = (filters.veg ? 1 : 0) + (filters.available ? 1 : 0);
   return (
     <Screen tabs={<StudentTabs active="map" />}>
@@ -32,14 +35,14 @@ export function MapScreen() {
       <div className="search"><Icon n="search" s={18} /><span>{t('Search buildings', '搜尋大樓')}</span></div>
       <div className="between"><Segmented value={campus} onChange={v => { setCampus(v); setSel(null); }} items={[['downhill', t('Downhill', '山下')], ['uphill', t('Uphill', '山上')]]} />
         <button className={'chip' + (nFilters ? ' on' : '')} onClick={() => setFiltersOpen(true)}><Icon n="filter" s={14} />{t('Filters', '篩選')}{nFilters ? ` · ${nFilters}` : ''}</button></div>
-      <PanMap key={campus} src={`./img/map-${campus}.jpg`} alt={t('NCCU campus map', '政大校園地圖')} height={470} zoom={0.6} center={campus === 'downhill' ? { x: 930, y: 1000 } : { x: 1300, y: 900 }}
-        pins={pins.map(([k, b]) => ({ key: k, x: b.x, y: b.y, label: L(b.pin), count: by[k].length, focus: sel === k, onClick: () => setSel(k) }))} />
+      <PanMap key={campus} src={`./img/map-${campus}.jpg`} alt={t('NCCU campus map', '政大校園地圖')} height={470} zoom={0.6} center={MAP_CENTER[campus]}
+        pins={pins.map(([k, { b, list }]) => ({ key: k, x: b.x, y: b.y, label: L(b.pin), count: list.length, focus: sel === k, onClick: () => setSel(k) }))} />
       <div className="muted small">{t('Drag to explore · pinch or scroll to zoom', '拖曳查看其他區域 · 雙指或滾輪縮放')}</div>
       {!pins.length && <Banner tone="acc" icon="info" title={campus === 'uphill' ? t('No meals uphill right now', '山上目前沒有餐點') : t('No meals match your filters', '沒有符合篩選的餐點')} />}
       <div className="muted small">ⓘ {t('Map: NCCU official campus map', '地圖來源：政大官方校園地圖')}</div>
-      {sel && <Sheet onClose={() => setSel(null)}>
-        <div className="between"><div><div className="h2">{L(BUILDINGS[sel].name)}</div><div className="muted small">{t(campus === 'downhill' ? 'Downhill' : 'Uphill', campus === 'downhill' ? '山下' : '山上')} · {t(`${by[sel].length} listing${by[sel].length > 1 ? 's' : ''}`, `${by[sel].length} 個活動`)}</div></div><button className="icon-btn" onClick={() => setSel(null)}><Icon n="x" s={16} /></button></div>
-        {by[sel].map(l => { const c = counts(l); return (
+      {sel && by[sel] && <Sheet onClose={() => setSel(null)}>
+        <div className="between"><div><div className="h2">{L(by[sel].b.name)}</div><div className="muted small">{t(campus === 'downhill' ? 'Downhill' : 'Uphill', campus === 'downhill' ? '山下' : '山上')} · {t(`${by[sel].list.length} listing${by[sel].list.length > 1 ? 's' : ''}`, `${by[sel].list.length} 個活動`)}</div></div><button className="icon-btn" onClick={() => setSel(null)}><Icon n="x" s={16} /></button></div>
+        {by[sel].list.map(l => { const c = counts(l); return (
           <Card key={l.id} onClick={() => { setSel(null); nav('meal', { id: l.id }); }}><div className="rowflex"><Food k={l.img} h={48} r={10} style={{ width: 48 }} /><div className="grow"><b>{L(l.meal)}</b><div className="muted small">{L(l.event)}</div>
             {c.available ? <span className="small" style={{ color: 'var(--p)' }}>{t(`${c.available} left`, `剩 ${c.available} 份`)}</span> : <span className="small" style={{ color: 'var(--red)' }}>{t(`Full · ${l.waitlist} waiting`, `已額滿 · ${l.waitlist} 人候補`)}</span>}</div><Icon n="right" s={18} c="#8A9B97" /></div></Card>); })}
         <Btn onClick={() => { const b = sel; setSel(null); nav('buildingList', { b, ...filters }); }}>{t('View all meals', '查看全部餐點')}</Btn>
@@ -55,8 +58,10 @@ export function MapScreen() {
 }
 
 export function BuildingList({ params }) {
-  const { nav, t, L } = useApp(); const b = BUILDINGS[params.b];
-  const by = useListingsByBuilding({ veg: params.veg, available: params.available }); const list = by[params.b] || [];
+  const { nav, t, L } = useApp();
+  const g = useListingsByPlace({ veg: params.veg, available: params.available })[params.b];
+  if (!g) return <Screen tabs={<StudentTabs active="map" />}><Header title={t('Map', '地圖')} /><Banner tone="acc" icon="info" title={t('No meals here right now', '這裡目前沒有餐點')} /></Screen>;
+  const { b, list } = g;
   return (
     <Screen tabs={<StudentTabs active="map" />}>
       <Header title={L(b.name)} />

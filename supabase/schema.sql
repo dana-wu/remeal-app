@@ -52,6 +52,7 @@ create table public.listings (
   allergens_en text not null default '', allergens_zh text not null default '',
   storage_en text not null default '', storage_zh text not null default '',
   building text not null,
+  pin jsonb, -- map spot { campus, x, y } the organizer tapped; null = not on the map
   total int not null check (total > 0),
   book_by timestamptz not null,
   img text not null default 'bento',
@@ -395,9 +396,9 @@ begin
   perform assert_publisher(oid);
   if (p->>'book_by')::timestamptz <= now() then raise exception 'BAD_TIME'; end if;
   insert into listings (org_id, event_en, event_zh, meal_en, meal_zh, allergens_en, allergens_zh, storage_en, storage_zh,
-                        building, total, book_by, img, veg, created_by)
+                        building, pin, total, book_by, img, veg, created_by)
   values (oid, p->>'event_en', p->>'event_zh', p->>'meal_en', p->>'meal_zh', coalesce(p->>'allergens_en', ''), coalesce(p->>'allergens_zh', ''),
-          coalesce(p->>'storage_en', ''), coalesce(p->>'storage_zh', ''), p->>'building', (p->>'total')::int, (p->>'book_by')::timestamptz,
+          coalesce(p->>'storage_en', ''), coalesce(p->>'storage_zh', ''), p->>'building', nullif(p->'pin', 'null'::jsonb), (p->>'total')::int, (p->>'book_by')::timestamptz,
           coalesce(p->>'img', 'bento'), coalesce((p->>'veg')::boolean, false), auth.uid())
   returning * into l;
   -- tell students who opted in to "New food published"
@@ -423,7 +424,7 @@ begin
     meal_en = coalesce(p->>'meal_en', meal_en), meal_zh = coalesce(p->>'meal_zh', meal_zh),
     allergens_en = coalesce(p->>'allergens_en', allergens_en), allergens_zh = coalesce(p->>'allergens_zh', allergens_zh),
     storage_en = coalesce(p->>'storage_en', storage_en), storage_zh = coalesce(p->>'storage_zh', storage_zh),
-    building = coalesce(p->>'building', building), total = coalesce((p->>'total')::int, total),
+    building = coalesce(p->>'building', building), pin = case when p ? 'pin' then nullif(p->'pin', 'null'::jsonb) else pin end, total = coalesce((p->>'total')::int, total),
     book_by = coalesce((p->>'book_by')::timestamptz, book_by), img = coalesce(p->>'img', img), veg = coalesce((p->>'veg')::boolean, veg),
     window_notified = case when (p->>'book_by') is not null and (p->>'book_by')::timestamptz <> book_by then false else window_notified end
   where id = p_id;

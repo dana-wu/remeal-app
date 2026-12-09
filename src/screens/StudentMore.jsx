@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabase.js';
 import { useApp } from '../store.jsx';
-import { place, semesterName, deptName, hm, md } from '../data.js';
+import { place, semesterName, deptName, DEPARTMENTS, hm, md } from '../data.js';
 import { Screen, Header, Btn, Card, Pill, Icon, Food, Globe, StudentTabs, Row, Banner, Toggle, Segmented, Section } from '../ui.jsx';
 
 export function Bookings({ params = {} }) {
@@ -23,7 +23,7 @@ export function Bookings({ params = {} }) {
         {b && b.status === 'reserved' ? (() => { const l = state.listings[b.listingId]; return (
           <Card>
             <Pill icon="check">{t('Reserved', '已預約')}</Pill>
-            <div className="rowflex"><Food k={l.img} h={60} r={12} style={{ width: 60 }} /><div><b>{L(l.meal)} × 1</b><div className="muted small">{L(l.event)}</div><div className="muted small">{L(place(l.building).short)}</div></div></div>
+            <div className="rowflex"><Food k={l.img} h={60} r={12} style={{ width: 60 }} /><div><b>{L(l.meal)} × 1</b><div className="muted small">{L(l.event)}</div><div className="muted small">{L(place(l.building, l.pin).short)}</div></div></div>
             <div className="banner acc"><Icon n="clock" s={16} /><b className="grow">{t(`Pick up by ${b.pickupBy}`, `${b.pickupBy} 前取餐`)}</b><span className="small">{t(`arrive ${b.arrive}`, `${b.arrive} 抵達`)}</span></div>
             <div className="rowflex"><Btn small onClick={() => nav('pass')} style={{ flex: 1 }}>{t('View pass', '查看取餐證')}</Btn><Btn small kind="secondary" onClick={() => nav('review', { id: l.id })} style={{ flex: 1 }}>{t('Details', '預約內容')}</Btn></div>
           </Card>); })()
@@ -154,8 +154,11 @@ export function Notifications() {
 }
 
 export function Settings() {
-  const { state, dispatch, reset, t, nav } = useApp();
-  const accSub = state.accessibility ? t('Extended pickup time · approved', '延長取餐時間 · 已核准') : state.accessibilityStatus === 'pending' ? t('Extended pickup time · under review', '延長取餐時間 · 審核中') : t('Extended pickup time', '延長取餐時間');
+  const { state, dispatch, reset, t, nav, lang } = useApp();
+  const p = state.profile || {};
+  const year = /^\d{3}/.test(p.student_id || '') ? p.student_id.slice(0, 3) : ''; // class year = first 3 digits of the student ID
+  const deptSub = [p.dept ? deptName(p.dept, lang) : t('Not set', '尚未設定'), year && t(`Class of ${year}`, `${year} 級`)].filter(Boolean).join(' · ');
+  const accSub = state.accessibility ? t('Extended pickup time · approved', '延長取餐時間 · 已核准') : state.accessibilityStatus === 'pending' ? t('Extended pickup time · under review', '延長取餐時間 · 審核中') : t('Needs approval · +5 min to pick up', '需審核 · 通過後取餐時間 +5 分鐘');
   return (
     <Screen>
       <Header title={t('Settings', '設定')} />
@@ -163,12 +166,38 @@ export function Settings() {
       <Section>{t('General', '一般')}</Section>
       <Card><Row icon="bell" title={t('Notifications', '通知')} sub={t('Choose what we tell you about', '選擇要接收的通知')} onClick={() => nav('notifications')} />
         <Row icon="globe" title={t('Language', '語言')} sub={t('English', '繁體中文')} right={<button className="chip" onClick={() => dispatch({ type: 'lang' })}>{t('中文', 'English')}</button>} />
-        <Row icon="access" title={t('Accessibility support', '無障礙支援')} sub={accSub} right={<Toggle on={state.accessibilityStatus !== 'none'} onChange={() => dispatch({ type: 'accessibility' })} />} />
-        <Row icon="user" title={t('Edit profile', '編輯個人資料')} sub={t('Name, student ID, department', '姓名、學號、系所')} onClick={() => nav('verify', { next: 'settings' })} />
+        <Row icon="access" title={t('Accessibility support', '無障礙支援')} sub={<>{accSub}<br />{t('Your disability status is private. Organizers only see extended time.', '你的身心狀況會保密，主辦方只會看到延長時間。')}</>} right={<Toggle on={state.accessibilityStatus !== 'none'} onChange={() => dispatch({ type: 'accessibility' })} />} />
+        <div className="row-pick"><Row icon="list" title={t('Department & year', '系級')} sub={deptSub} onClick={() => {}} />
+          <select aria-label={t('Department', '系所')} value={p.dept || ''} onChange={e => dispatch({ type: 'saveProfile', data: { dept: e.target.value || null } })}>
+            <option value="">{t('Not set', '尚未設定')}</option>{DEPARTMENTS.map(([zh, en]) => <option key={zh} value={zh}>{lang === 'zh' ? zh : en}</option>)}</select></div>
+        <Row icon="user" title={t('Edit profile', '編輯個人資料')} sub={t('Nickname, student ID', '暱稱、學號')} onClick={() => nav('verify', { next: 'settings' })} />
         <Row icon="shield" title={t('Change password', '變更密碼')} sub={state.flash === 'password' ? t('Password saved', '密碼已儲存') : t('Log in without a code', '不用驗證碼就能登入')} onClick={() => nav('password')} /></Card>
+      <Section>{t('Help', '說明')}</Section>
+      <Card><Row icon="info" title={t('FAQ', '常見問題')} sub={t('Booking, pickup, cancelling and more', '預約、取餐、取消等規則')} onClick={() => nav('faq')} /></Card>
       <Section>{t('Account', '帳號')}</Section>
       <Card><Row icon="logout" danger title={t('Log out', '登出')} onClick={async () => { const result = await dispatch({ type: 'logout' }); if (!result.error) reset('welcome'); }} /></Card>
       <div className="muted small">{t('Students and organizers use the same NCCU account. Switch modes from Profile.', '學生與主辦方使用同一個政大帳號，可在「我的」切換模式。')}</div>
+    </Screen>
+  );
+}
+
+export function Faq() {
+  const { t } = useApp();
+  const items = [
+    [t('Who can use Re:meal?', '誰可以使用 Re:meal？'), t('NCCU students, faculty and staff. Log in with your NCCU email.', '政大學生與教職員都可以使用，用政大信箱登入。')],
+    [t('How do I book a meal?', '怎麼預約餐點？'), t('Pick a meal, check the allergens and pickup location, then choose when you’ll arrive. You can hold one booking at a time.', '選一份餐點，確認過敏原和取餐地點，再選預計抵達時間。同一時間只能有一筆預約。')],
+    [t('How do I pick up?', '怎麼取餐？'), t('Show the QR code on your pickup pass, or tell the organizer your backup code. Pick up within 15 minutes of your arrival time. It only counts once the organizer scans it.', '出示取餐證上的 QR code，或告訴主辦方備用取餐碼。請在預計抵達時間後 15 分鐘內取餐，主辦方掃描後才算完成領取。')],
+    [t('Can I cancel?', '可以取消預約嗎？'), t('Cancelling within 5 minutes of booking is free. After that, you have 2 late cancellations per semester.', '預約後 5 分鐘內取消不計次。超過 5 分鐘取消算逾時取消，每學期最多 2 次。')],
+    [t('What if I don’t show up?', '預約了沒去拿會怎樣？'), t('It counts as a no-show. After 3 no-shows, booking is paused for 7 days.', '會記一次爽約。累計 3 次爽約，會暫停預約 7 天。')],
+    [t('The meal is full. What now?', '餐點額滿了怎麼辦？'), t('Join the waitlist. When a portion opens we’ll notify you, and you’ll have 5 minutes to book it. Leaving the waitlist never counts against you.', '可以加入候補。有餐點釋出時會通知你，你有 5 分鐘可以確認預約。退出候補不會被計次。')],
+    [t('What is accessibility support?', '無障礙支援是什麼？'), t('If you need more time to pick up, turn it on in Settings. Once approved, every booking gets 5 extra minutes. Your status stays private; organizers only see the extra time.', '需要更多取餐時間的同學可以在「設定」開啟，審核通過後每次預約多 5 分鐘。你的身心狀況會保密，主辦方只會看到延長時間。')],
+    [t('I forgot my password.', '忘記密碼怎麼辦？'), t('On the login screen, choose “Log in with a code”. We’ll email you a code, then you can set a new password.', '在登入頁點「用驗證碼登入」，收到信中的驗證碼登入後，就能重新設定密碼。')],
+    [t('I want to share leftover food.', '我想分享剩餘的餐點'), t('Switch to organizer mode from Profile and apply to publish. Once approved you can post meals.', '到「我的」切換成主辦方模式並申請發布資格，通過後就能發布餐點。')],
+  ];
+  return (
+    <Screen>
+      <Header title={t('FAQ', '常見問題')} />
+      <Card>{items.map(([q, a]) => <details key={q} className="faq"><summary>{q}</summary><p className="muted">{a}</p></details>)}</Card>
     </Screen>
   );
 }

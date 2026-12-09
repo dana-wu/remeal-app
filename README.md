@@ -51,6 +51,7 @@ Supabase 內建的寄信服務每小時只寄 2 封，而且只寄給 Supabase �
 > - `supabase/update-001-no-review.sql`（取消審核、自動帶入學號）
 > - `supabase/update-002-end-listing-cancels.sql`（結束活動時自動取消未取餐的預約並通知學生）
 > - `supabase/update-003-leaderboard-full-names.sql`（排行榜姓名中間遮住，例：林O蓉）
+> - `supabase/update-005-map-pin.sql`（主辦方在校園地圖上標示取餐地點）
 
 ## 二、在自己電腦跑起來
 
