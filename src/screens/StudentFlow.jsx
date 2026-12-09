@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useApp, counts, addMin } from '../store.jsx';
-import { place, DEPARTMENTS, hm } from '../data.js';
+import { place, DEPARTMENTS, deptFromStudentId, hm } from '../data.js';
 import { supabase } from '../supabase.js';
 import { Screen, Header, Btn, Card, Pill, Icon, Logo, Food, Globe, StudentTabs, Row, Banner, KV, QR, Sheet, StatusBar } from '../ui.jsx';
 
@@ -27,6 +27,14 @@ export function Welcome() {
 
 const DOMAINS = ['nccu.edu.tw', 'g.nccu.edu.tw'];
 const CODE_LEN = 6; // matches "Email OTP Length" in the Supabase dashboard
+const MAIL_SUFFIX = '@g.nccu.edu.tw'; // students type only their ID; a full address (staff) is used as typed
+const toMail = v => { const x = v.trim().toLowerCase(); return !x ? '' : x.includes('@') ? x : x + MAIL_SUFFIX; };
+const PW_LEN = 6; // passwords are exactly 6 digits
+const pwDigits = v => v.replace(/\D/g, '').slice(0, PW_LEN);
+const PwField = ({ label, value, onChange, hint }) => (
+  <label className="field">{label}<input type="password" inputMode="numeric" autoComplete="new-password" maxLength={PW_LEN} value={value}
+    onChange={e => onChange(pwDigits(e.target.value))} onCompositionEnd={e => onChange(pwDigits(e.target.value))} />{hint && <span className="muted small">{hint}</span>}</label>
+);
 
 // One real input laid over CODE_LEN boxes, so typing, paste, autofill and backspace all behave like a normal field.
 function CodeBoxes({ value, onChange, onDone }) {
@@ -53,7 +61,7 @@ export function Login({ params = {} }) {
   const [mode, setMode] = useState('password');
   const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [code, setCode] = useState('');
   const [sent, setSent] = useState(false); const [busy, setBusy] = useState(false);
-  const mail = email.trim().toLowerCase();
+  const mail = toMail(email);
   const okDomain = DOMAINS.includes(mail.split('@')[1] || '');
   const err = msg => dispatch({ type: 'error', msg });
   const done = async viaCode => {
@@ -83,7 +91,10 @@ export function Login({ params = {} }) {
     if (error) { setBusy(false); return err(t('Wrong or expired code. Try again.', '驗證碼錯誤或已過期，請再試一次。')); }
     done(true);
   };
-  const emailField = <label className="field">{t('NCCU email', '政大信箱')}<input type="email" inputMode="email" autoComplete="username" value={email} disabled={sent} onChange={e => setEmail(e.target.value)} placeholder="113xxxxxx@g.nccu.edu.tw" /></label>;
+  const emailField = <label className="field">{t('NCCU email', '政大信箱')}<div className={'mail-field' + (sent ? ' off' : '')}>
+    <input type="email" inputMode="email" autoComplete="username" autoCapitalize="none" value={email} disabled={sent} onChange={e => setEmail(e.target.value.trim())} placeholder="113xxxxxx" />
+    {!email.includes('@') && <span className="suffix">{MAIL_SUFFIX}</span>}</div>
+    <span className="muted small">{t('Students: type your student ID. Staff: type your full email.', '學生輸入學號即可；教職員請輸入完整信箱。')}</span></label>;
   return (
     <Screen>
       <Header title="" />
@@ -125,7 +136,7 @@ async function savePassword(pw) {
 export function Password({ params = {} }) {
   const { reset, back, t, dispatch } = useApp();
   const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [busy, setBusy] = useState(false);
-  const ok = pw.length >= 6 && pw === pw2;
+  const ok = pw.length === PW_LEN && pw === pw2;
   const finish = () => (params.fromLogin ? (dispatch({ type: 'role', role: 'student' }), reset('home')) : back());
   const save = async () => {
     setBusy(true);
@@ -139,8 +150,8 @@ export function Password({ params = {} }) {
       {params.fromLogin && <button className="btn link" onClick={finish}>{t('Not now', '先不要')}</button>}</>}>
       <Header title={t('Set password', '設定密碼')} />
       <p className="muted">{t('Next time, log in with your NCCU email and this password — no code needed.', '下次用政大信箱和這組密碼就能登入，不用再收驗證碼。')}</p>
-      <label className="field">{t('New password (at least 6 characters)', '新密碼（至少 6 個字元）')}<input type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} /></label>
-      <label className="field">{t('Confirm password', '再輸入一次')}<input type="password" autoComplete="new-password" value={pw2} onChange={e => setPw2(e.target.value)} /></label>
+      <PwField label={t('New password (6 digits)', '新密碼（6 位數字）')} value={pw} onChange={setPw} />
+      <PwField label={t('Confirm password', '再輸入一次')} value={pw2} onChange={setPw2} />
       {pw2 && pw !== pw2 && <div className="small" style={{ color: 'var(--red)' }}>{t('Passwords don’t match.', '兩次輸入的密碼不一樣。')}</div>}
     </Screen>
   );
@@ -149,15 +160,18 @@ export function Password({ params = {} }) {
 export function Verify({ params = {} }) {
   const { nav, back, t, state, dispatch, lang } = useApp();
   const p = state.profile || {};
-  const [f, setF] = useState({ kind: p.kind || 'student', name: p.name || '', student_id: p.student_id || (state.email || '').split('@')[0], dept: p.dept || '' });
+  const local = (state.email || '').split('@')[0];
+  const isStudent = /^\d+$/.test(local); // student addresses are the student ID; anything else is staff
+  const [f, setF] = useState({ kind: p.kind || (isStudent ? 'student' : 'staff'), name: p.name || '', student_id: p.student_id || (isStudent ? local : ''), dept: p.dept || (isStudent ? deptFromStudentId(local) : '') });
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
   const first = params.next !== 'settings';
   const needPw = first && !state.hasPassword; // the password is set once; never asked again after that
   const [pw, setPw] = useState('');
-  const ok = f.name.trim() && f.dept && (f.kind === 'staff' || f.student_id.trim()) && (!needPw || pw.length >= 6);
+  // first time: only a nickname (+ password); kind, student ID and department come from the email
+  const ok = f.name.trim() && (first || (f.dept && (f.kind === 'staff' || f.student_id.trim()))) && (!needPw || pw.length === PW_LEN);
   const save = async () => {
     // profile first, so it is never lost because of a password problem
-    const r = await dispatch({ type: 'saveProfile', data: { ...f, name: f.name.trim(), student_id: f.student_id.trim() } });
+    const r = await dispatch({ type: 'saveProfile', data: { ...f, name: f.name.trim(), student_id: f.student_id.trim() || null, dept: f.dept || null } });
     if (r.error) return;
     if (needPw) { const error = await savePassword(pw); if (error) return dispatch({ type: 'error', msg: error.message }); }
     if (!first) back(); else nav('rules', params);
@@ -166,13 +180,17 @@ export function Verify({ params = {} }) {
   return (
     <Screen bottom={<Btn disabled={!ok} onClick={save}>{t('Continue', '繼續')}</Btn>}>
       <Header title="" />
-      <div className="rowflex"><Logo s={44} /><div><div className="muted small">Re:meal · NCCU</div><div className="h2">{t('Verify your identity', '驗證你的身分')}</div></div></div>
-      <p className="muted">{t('Re:meal is open to NCCU students, faculty and staff only.', 'Re:meal 僅開放政大學生與教職員使用。')}</p>
+      <div className="rowflex"><Logo s={44} /><div><div className="muted small">Re:meal · NCCU</div><div className="h2">{first ? t('Almost done', '快完成了') : t('Edit profile', '編輯個人資料')}</div></div></div>
+      {first ? <>
+        <p className="muted">{t('Pick a nickname and a 6-digit password, and you’re ready to go.', '設定暱稱和 6 位數密碼，就可以開始使用。')}</p>
+        <label className="field">{t('NCCU email', '政大信箱')}<div className="search" style={{ color: 'var(--ink)' }}><Icon n="bell" s={16} />{state.email}<span style={{ flex: 1 }} /><Pill icon="check">{t('Verified', '已驗證')}</Pill></div></label>
+        <label className="field">{t('Nickname', '暱稱')}<input value={f.name} onChange={e => set('name', e.target.value)} autoComplete="nickname" /><span className="muted small">{t('Organizers see this when you pick up.', '取餐時主辦方會看到這個名稱。')}</span></label>
+        {needPw && <PwField label={t('Password (6 digits)', '密碼（6 位數字）')} value={pw} onChange={setPw} hint={t('Next time, log in with your email and this password.', '下次用信箱和這組密碼登入，不用再收驗證碼。')} />}
+      </> : <>
       <div className="seg">{[['student', t('Student', '學生')], ['staff', t('Faculty / Staff', '教職員')]].map(([k, l]) => <button key={k} className={f.kind === k ? 'on' : ''} onClick={() => set('kind', k)}>{l}</button>)}</div>
       <label className="field">{t('NCCU email', '政大信箱')}<div className="search" style={{ color: 'var(--ink)' }}><Icon n="bell" s={16} />{state.email}<span style={{ flex: 1 }} /><Pill icon="check">{t('Verified', '已驗證')}</Pill></div></label>
-      <label className="field">{t('Name', '姓名')}<input value={f.name} onChange={e => set('name', e.target.value)} autoComplete="name" /></label>
+      <label className="field">{t('Nickname', '暱稱')}<input value={f.name} onChange={e => set('name', e.target.value)} autoComplete="nickname" /></label>
       {f.kind === 'student' && <label className="field">{t('Student ID', '學號')}<input value={f.student_id} inputMode="numeric" onChange={e => set('student_id', e.target.value)} placeholder="113xxxxxx" /></label>}
-      {needPw && <label className="field">{t('Set a password (at least 6 characters)', '設定密碼（至少 6 個字元）')}<input type="password" autoComplete="new-password" value={pw} onChange={e => setPw(e.target.value)} /><span className="muted small">{t('Next time, log in with your email and this password.', '下次用信箱和這組密碼登入，不用再收驗證碼。')}</span></label>}
       <label className="field">{t('Department / unit', '系所 / 單位')}<select value={f.dept} onChange={e => set('dept', e.target.value)}><option value="">{t('Choose…', '請選擇…')}</option>{DEPARTMENTS.map(([zh, en]) => <option key={zh} value={zh}>{lang === 'zh' ? zh : en}</option>)}</select></label>
       <Card>
         <Row icon="access" title={t('Accessibility support', '無障礙支援')} sub={t('Extended pickup time', '延長取餐時間')} right={<span className={'toggle' + (acc !== 'none' ? ' on' : '')} onClick={() => dispatch({ type: 'accessibility' })}><span /></span>} />
@@ -183,6 +201,7 @@ export function Verify({ params = {} }) {
         </>}
       </Card>
       <p className="muted small">{t('Your disability status is private. Organizers only see extended time.', '你的身心狀況會保密，主辦方只會看到延長時間。')}</p>
+      </>}
     </Screen>
   );
 }

@@ -53,6 +53,30 @@ export const DEPARTMENTS = [
   ['心理學系', 'Psychology'], ['應用數學系', 'Mathematical Sciences'], ['資訊科學系', 'Computer Science'],
   ['傳播學院', 'College of Communication'], ['英國語文學系', 'English'], ['日本語文學系', 'Japanese'], ['韓國語文學系', 'Korean'],
   ['歐洲語文學系', 'European Languages'], ['斯拉夫語文學系', 'Slavic Languages'], ['阿拉伯語文學系', 'Arabic'], ['土耳其語文學系', 'Turkish'],
+  ['東南亞語文學系', 'Southeast Asian Languages'], ['數位內容與科技學士學位學程', 'Digital Content and Technologies'], ['電子物理學士學位學程', 'Electronic Physics'], ['人工智慧應用學士學位學程', 'AI Applications'],
   ['國際學院', 'International College'], ['其他', 'Other'],
 ];
-export const deptName = (zh, lang) => { const d = DEPARTMENTS.find(x => x[0] === zh); return lang === 'zh' || !d ? zh : d[1]; };
+// Digits 4–6 of an NCCU student ID → department (the Chinese name, as in DEPARTMENTS).
+// Codes from NCCU's unit list (schwebap.nccu.edu.tw/pawb01/selPrj.aspx) and the registrar's code table
+// (aca.nccu.edu.tw/download/rulesdata/912fired.pdf): bachelor's = x0x, master's/PhD = the same department + 50.
+// The College of Communication's departments map to 傳播學院 to match DEPARTMENTS.
+// Institutes not in DEPARTMENTS, and unknown codes, leave the department empty.
+export const DEPT_CODES = {
+  101: '中國文學系', 102: '教育學系', 103: '歷史學系', 104: '哲學系',
+  202: '政治學系', 203: '外交學系', 204: '社會學系', 205: '財政學系', 206: '公共行政學系', 207: '地政學系', 208: '經濟學系', 209: '民族學系',
+  301: '國際經營與貿易學系', 302: '金融學系', 303: '會計學系', 304: '統計學系', 305: '企業管理學系', 306: '資訊管理學系', 307: '財務管理學系', 308: '風險管理與保險學系',
+  401: '傳播學院', 402: '傳播學院', 403: '傳播學院', 404: '傳播學院', 405: '傳播學院',
+  501: '英國語文學系', 502: '阿拉伯語文學系', 504: '斯拉夫語文學系', 506: '日本語文學系', 507: '韓國語文學系', 508: '土耳其語文學系', 509: '歐洲語文學系', 510: '東南亞語文學系',
+  601: '法律學系',
+  701: '應用數學系', 702: '心理學系', 703: '資訊科學系', 781: '數位內容與科技學士學位學程', 782: '電子物理學士學位學程', 783: '人工智慧應用學士學位學程',
+  // master's / PhD
+  151: '中國文學系', 152: '教育學系', 153: '歷史學系', 154: '哲學系',
+  252: '政治學系', 253: '外交學系', 254: '社會學系', 255: '財政學系', 256: '公共行政學系', 257: '地政學系', 258: '經濟學系', 259: '民族學系',
+  351: '國際經營與貿易學系', 352: '金融學系', 353: '會計學系', 354: '統計學系', 355: '企業管理學系', 356: '資訊管理學系', 357: '財務管理學系', 358: '風險管理與保險學系',
+  451: '傳播學院', 452: '傳播學院', 453: '傳播學院',
+  551: '英國語文學系', 554: '斯拉夫語文學系', 556: '日本語文學系',
+  651: '法律學系',
+  751: '應用數學系', 752: '心理學系', 753: '資訊科學系',
+};
+export const deptFromStudentId = id => DEPT_CODES[String(id || '').slice(3, 6)] || '';
+export const deptName =(zh, lang) => { const d = DEPARTMENTS.find(x => x[0] === zh); return lang === 'zh' || !d ? zh : d[1]; };
