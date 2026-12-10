@@ -185,9 +185,9 @@ textarea { font: inherit; }
 .steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .steps li { position: relative; display: flex; gap: 18px; padding-bottom: 18px; }
 .steps li:last-child { padding-bottom: 0; }
-.steps li:not(:last-child)::before { content: ''; position: absolute; left: 15px; top: 38px; bottom: 4px; width: 2px; background: var(--mint); }
+.steps li:not(:last-child)::before { content: ''; position: absolute; left: 15px; top: 32px; bottom: 0; width: 3px; margin-left: -0.5px; background: #A9DCCB; }
 .steps .h3 { font-size: 16px; margin-bottom: 2px; }
 .steps .muted { font-size: 14px; line-height: 1.4; }
-.step-n { flex: none; width: 32px; height: 32px; border-radius: 99px; background: var(--mint); color: var(--pd); display: grid; place-items: center; font-weight: 700; }
+.step-n { position: relative; flex: none; width: 32px; height: 32px; border-radius: 99px; background: #D3EFE4; color: var(--pd); display: grid; place-items: center; font-weight: 700; }
 .how-qa { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 0 4px; }
-.how-qa b { display: flex; align-items: center; gap: 6px; font-size: 16px; color: var(--ink); }
+.how-qa b { display: flex; align-items: center; gap: 6px; font-size: 16px; color: var(--p); text-decoration: underline; text-underline-offset: 3px; }

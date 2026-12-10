@@ -243,22 +243,22 @@ export function Verify({ params = {} }) {
 export function Rules({ params = {} }) {
   const { reset, nav, t, dispatch } = useApp();
   const sections = [
-    ['food', t('Pick up a meal', '領取餐點'), [
-      [t('Browse & reserve', '瀏覽並預約'), t('Find meals on Home or Map. Check pickup details.', '在「首頁」或「地圖」找餐點，確認取餐資訊。')],
-      [t('Get your pickup QR', '拿到取餐 QR code'), t('After booking, find your pass in My bookings.', '預約後，可以在「我的預約」找到取餐證。')],
-      [t('Arrive, scan & collect', '到場、掃碼、取餐'), t('Arrive before the deadline. Let the host scan your QR.', '在期限前到達，讓主辦方掃你的 QR code。')],
+    ['food', t('Get a meal', '領取餐點'), [
+      [t('Find & reserve', '找餐點並預約'), t('Check the location and pickup deadline.', '確認取餐地點和取餐期限。')],
+      [t('Get your QR code', '拿到 QR code'), t('Find your pickup pass in My bookings.', '在「我的預約」找到取餐證。')],
+      [t('Show QR & collect', '出示 QR code 取餐'), t('Arrive on time. The host scans your code.', '準時到場，主辦方掃碼後就能取餐。')],
     ]],
-    ['box', t('Share leftover food', '分享剩餘餐點'), [
-      [t('Add meal details', '填寫餐點資訊'), t('Describe the food you have to share.', '描述你要分享的食物。')],
-      [t('Set pickup details', '設定取餐資訊'), t('Add portions, location and pickup deadline.', '填寫份數、地點和取餐期限。')],
-      [t('Publish, scan & hand over', '發布、掃碼、交付'), t('Let people book. Scan their QR before handing over food.', '讓大家預約，掃過對方的 QR code 再交付餐點。')],
+    ['box', t('Share a meal', '分享餐點'), [
+      [t('Add your meal', '新增餐點'), t('Enter the meal details.', '填寫餐點資訊。')],
+      [t('Set pickup details', '設定取餐資訊'), t('Add portions, location and deadline.', '填寫份數、地點和截止時間。')],
+      [t('Publish & hand over', '發布並交付'), t('Publish your listing, then scan QR codes at pickup.', '發布活動，取餐時掃描同學的 QR code。')],
     ]],
   ];
   const go = () => { if (params.next === 'eligibility') return reset('eligibility'); dispatch({ type: 'role', role: 'student' }); reset('home'); };
   return (
-    <Screen bottom={<Btn onClick={go}>{t('Got it, get started', '我知道了，開始使用')}<Icon n="arrow" s={20} /></Btn>}>
+    <Screen bottom={<Btn onClick={go}>{t('Let’s get started', '開始使用')}<Icon n="arrow" s={20} /></Btn>}>
       <Header title={t('How it works', '使用方式')} />
-      <div><div className="big-title">{t('Pick up or share a meal', '領取或分享餐點')}</div>
+      <div><div className="big-title">{t('Share food. Rescue meals.', '分享食物，搶救剩食。')}</div>
         <div className="muted" style={{ fontSize: 17, marginTop: 4 }}>{t('One account. You can do both.', '同一個帳號，兩種都能做。')}</div></div>
       {sections.map(([ic, title, steps], i) => (
         <section key={ic} className={'how' + (i ? ' how-sep' : '')}>
@@ -268,8 +268,8 @@ export function Rules({ params = {} }) {
           </ol>
         </section>))}
       <button className="how-qa" onClick={() => nav('faq')}>
-        <b>{t('Have questions? View Q&A', '有問題嗎？查看常見問題')}<Icon n="arrow" s={18} /></b>
-        <span className="muted small">{t('Also available in Settings.', '也可以在「設定」裡找到。')}</span>
+        <b>{t('Questions? View Q&A', '有問題嗎？查看常見問題')}<Icon n="arrow" s={18} /></b>
+        <span className="muted small">{t('Also in Profile.', '也可以在「我的」裡找到。')}</span>
       </button>
     </Screen>
   );
@@ -302,7 +302,7 @@ export function Home() {
     <Screen tabs={<StudentTabs active="home" />}>
       <div className="between">
         <div className="rowflex" style={{ gap: 6 }}><Logo s={30} /><b style={{ fontSize: 22, color: 'var(--p)' }}>Re:meal</b></div>
-        <div className="rowflex" style={{ gap: 8 }}><span className="chip">NCCU</span><Globe /><button className="icon-btn" aria-label="Settings" onClick={() => nav('settings')}><Icon n="gear" s={18} /></button></div>
+        <div className="rowflex" style={{ gap: 8 }}><span className="chip">NCCU</span><Globe /><button className="icon-btn" aria-label={t('FAQ', '常見問題')} onClick={() => nav('faq')}><Icon n="help" s={18} /></button><button className="icon-btn" aria-label="Settings" onClick={() => nav('settings')}><Icon n="gear" s={18} /></button></div>
       </div>
       {state.booking && state.booking.status === 'expired' && <div className="banner acc tap" style={{ cursor: 'pointer' }} onClick={() => nav('pass')}><Icon n="clock" s={18} /><b className="grow">{t('Pickup missed — your spot was released', '未在期限內取餐，名額已釋出')}</b><span>{t('Details', '查看')} ›</span></div>}
       {done && <div className="banner dark" style={{ cursor: 'pointer' }} onClick={() => nav('pass')}><Icon n="check" s={18} /><b className="grow">{t(`Meal collected at ${done.collectedAt}`, `已於 ${done.collectedAt} 領取餐點`)}</b><span>{t('View record', '查看紀錄')} ›</span></div>}

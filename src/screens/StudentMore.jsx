@@ -71,6 +71,7 @@ export function Profile() {
         <Row icon="trophy" title={t('ESG leaderboard', 'ESG 排行榜')} sub={t('See how your department ranks', '看看你的系所排名')} onClick={() => nav('leaderboard')} />
         <Row icon="bell" title={t('Notifications', '通知')} sub={t('Choose what we tell you about', '選擇要接收的通知')} onClick={() => nav('notifications')} />
         <Row icon="gear" title={t('Settings', '設定')} sub={t('Language, accessibility, account', '語言、無障礙、帳號')} onClick={() => nav('settings')} />
+        <Row icon="help" title={t('FAQ', '常見問題')} sub={t('Booking, pickup, cancelling and more', '預約、取餐、取消等規則')} onClick={() => nav('faq')} />
       </Card>
       <Card><Row icon="users" title={t('Organizer mode', '主辦方模式')} sub={state.orgActive ? t('Switch to publish and manage listings', '切換以發布與管理活動') : t('Create your organization to publish', '建立主辦單位就能發布活動')}
         onClick={() => { if (state.orgActive) { dispatch({ type: 'role', role: 'organizer' }); reset('listings'); } else nav('eligibility'); }} /></Card>
@@ -172,8 +173,6 @@ export function Settings() {
             <option value="">{t('Not set', '尚未設定')}</option>{DEPARTMENTS.map(([zh, en]) => <option key={zh} value={zh}>{lang === 'zh' ? zh : en}</option>)}</select></div>
         <Row icon="user" title={t('Edit profile', '編輯個人資料')} sub={t('Nickname, student ID', '暱稱、學號')} onClick={() => nav('verify', { next: 'settings' })} />
         <Row icon="shield" title={t('Change password', '變更密碼')} sub={state.flash === 'password' ? t('Password saved', '密碼已儲存') : t('Log in without a code', '不用驗證碼就能登入')} onClick={() => nav('password')} /></Card>
-      <Section>{t('Help', '說明')}</Section>
-      <Card><Row icon="info" title={t('FAQ', '常見問題')} sub={t('Booking, pickup, cancelling and more', '預約、取餐、取消等規則')} onClick={() => nav('faq')} /></Card>
       <Section>{t('Account', '帳號')}</Section>
       <Card><Row icon="logout" danger title={t('Log out', '登出')} onClick={async () => { const result = await dispatch({ type: 'logout' }); if (!result.error) reset('welcome'); }} /></Card>
       <div className="muted small">{t('Students and organizers use the same NCCU account. Switch modes from Profile.', '學生與主辦方使用同一個政大帳號，可在「我的」切換模式。')}</div>
