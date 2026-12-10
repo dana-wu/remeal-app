@@ -90,7 +90,7 @@ input, select { font: inherit; color: inherit; }
 .kv { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--mut); }
 .kv b { color: var(--ink); text-align: right; font-weight: 600; } .kv b.acc { color: var(--accD); } .kv b.red { color: var(--red); }
 .banner { display: flex; gap: 10px; padding: 12px 14px; border-radius: 14px; align-items: flex-start; font-size: 14px; }
-.banner.mint { background: var(--mint); color: var(--p); } .banner.acc { background: var(--accL); color: var(--accD); } .banner.red { background: var(--redL); color: var(--red); }
+.banner.mint { background: var(--mint); color: var(--p); } .banner.note { background: #EEF2F1; color: var(--mut); } .banner.note b { font-weight: 500; } .banner.acc { background: var(--accL); color: var(--accD); } .banner.red { background: var(--redL); color: var(--red); }
 .banner b { display: block; } .banner-sub { color: var(--ink); font-size: 13px; margin-top: 2px; line-height: 1.4; }
 .banner.dark { background: var(--p); color: #fff; }
 

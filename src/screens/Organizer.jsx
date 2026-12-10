@@ -189,7 +189,7 @@ export function PreviewListing({ params }) {
   return (
     <Screen bottom={<><Btn disabled={busy} onClick={publish}>{busy ? t('Publishing…', '發布中…') : t('Publish listing', '發布活動')}</Btn><button className="btn link" onClick={back}>{t('Edit details', '修改內容')}</button></>}>
       <Header title={t('Preview listing', '預覽活動')} />
-      <Banner tone="acc" icon="info" title={t('This is how students will see your listing.', '學生會看到這樣的活動頁。')} />
+      <Banner tone="note" icon="info" title={t('This is how students will see your listing.', '學生會看到這樣的活動頁。')} />
       <Food k={v.img} h={170} />
       <Card><div className="between"><div className="h2">{L({ en: p.event_en, zh: p.event_zh })}</div><Pill>{t(`${v.total} left`, `剩 ${v.total} 份`)}</Pill></div><div className="muted">{L({ en: state.org.name_en, zh: state.org.name_zh })}</div>
         <Row icon="pin" title={L(b.short)} /><Row icon="clock" title={t(`${v.date} · book by ${v.bookBy} · pick up within 15 min`, `${v.date} · ${v.bookBy} 前預約 · 15 分鐘內取餐`)} /></Card>
