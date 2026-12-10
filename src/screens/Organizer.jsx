@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp, counts } from '../store.jsx';
-import { BUILDINGS, place, PHOTOS, blankListing, tpe, MAP_CENTER } from '../data.js';
+import { BUILDINGS, place, buildingAt, PHOTOS, blankListing, tpe, MAP_CENTER } from '../data.js';
 import PanMap from '../PanMap.jsx';
 import { supabase } from '../supabase.js';
 import { NotificationList } from './StudentMore.jsx';
@@ -10,14 +10,22 @@ const myListings = state => (state.org ? state.order.map(id => state.listings[id
 const initials = name => (name || '').split(/\s+/).filter(w => /^[A-Z]/.test(w) && !/^(NCCU|Club|Society)$/.test(w)).map(w => w[0]).join('').slice(0, 2) || (name || '?').slice(0, 2);
 const pickupRate = ls => { const c = ls.reduce((a, l) => a + l.collectedCount, 0); const m = ls.filter(l => l.ended || l.closed).reduce((a, l) => a + l.reservations.filter(r => r.status === 'expired').length, 0); return c + m ? Math.round((c / (c + m)) * 100) + '%' : '—'; };
 const fill = o => ({ en: (o.en || '').trim() || (o.zh || '').trim(), zh: (o.zh || '').trim() || (o.en || '').trim() });
+// The pin saved with a listing: { campus, x, y } + b (building key, if one was picked) + optional floor / room.
+const pickupPin = v => { if (!v.pin) return null; const { campus, x, y, b } = v.pin; const floor = (v.floor || '').trim(), room = (v.room || '').trim();
+  return { campus, x, y, ...(b ? { b } : {}), ...(floor ? { floor } : {}), ...(room ? { room } : {}) }; };
+// `building` keeps a readable text too (emails, older app versions): the full Chinese text for a picked building, else what the organizer typed.
+const pickupText = v => { const pin = pickupPin(v); return pin && pin.b ? place('', pin).short.zh : v.building.trim(); };
 const toPayload = v => { const e = fill(v.event), m = fill(v.meal), a = fill(v.allergens), st = fill(v.storage);
   return { event_en: e.en, event_zh: e.zh, meal_en: m.en, meal_zh: m.zh, allergens_en: a.en, allergens_zh: a.zh, storage_en: st.en, storage_zh: st.zh,
-    building: v.building.trim(), pin: v.pin || null, total: +v.total, book_by: tpe(v.date, v.bookBy).toISOString(), img: v.img, veg: v.veg }; };
+    building: pickupText(v), pin: pickupPin(v), total: +v.total, book_by: tpe(v.date, v.bookBy).toISOString(), img: v.img, veg: v.veg }; };
 // Keep only digits. With 注音 on, the number-row keys type ㄅㄉˇˋㄓˊ˙ㄚㄞㄢ, so map those (and full-width ０-９) back to 1-0.
 const ZHUYIN_ROW = 'ㄅㄉˇˋㄓˊ˙ㄚㄞㄢ';
 const digits = s => s.replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0))
   .replace(/./g, ch => { const i = ZHUYIN_ROW.indexOf(ch); return i < 0 ? ch : String((i + 1) % 10); }).replace(/\D/g, '').slice(0, 4);
-const formError = (v, t) => (!fill(v.event).en ? t('Enter an event name.', '請填寫活動名稱。') : !v.building.trim() ? t('Enter the pickup location.', '請填寫取餐地點。')
+// A pickup spot must be picked on the map, so every listing shows on the student map; a spot that isn't a known building needs a name.
+const pickupError = (v, t) => (!v.pin ? t('Tap the pickup building on the map.', '請在地圖上點選取餐地點。')
+  : !v.pin.b && !v.building.trim() ? t('Enter a name for the pickup spot you marked.', '請填寫你標示的取餐位置名稱。') : null);
+const formError = (v, t) => (!fill(v.event).en ? t('Enter an event name.', '請填寫活動名稱。') : pickupError(v, t) ? pickupError(v, t)
   : !fill(v.meal).en ? t('Enter the meal.', '請填寫餐點。') : !(+v.total >= 1) ? t('Enter how many portions (at least 1).', '請填寫份數（至少 1 份）。')
   : !(tpe(v.date, v.bookBy) > new Date()) ? t('Booking must close in the future.', '預約截止時間必須晚於現在。') : null);
 
@@ -103,21 +111,38 @@ function PhotoPicker({ v, set }) {
     <Btn small kind="secondary" icon="camera" disabled={busy} onClick={() => file.current.click()}>{busy ? t('Uploading…', '上傳中…') : t('Upload your own photo', '上傳自己的照片')}</Btn></label>;
 }
 
-// Organizer taps the campus map to mark where to pick up. No pin = the listing doesn't show on the map.
-function PinPicker({ v, set }) {
-  const { t } = useApp();
+// Organizer taps a building on the campus map: the pin moves onto it and the pickup field fills in with its name.
+// Tapping a spot that isn't a known building drops a pin there, and the organizer types its name.
+function PickupPicker({ v, set }) {
+  const { t, L } = useApp();
   const [campus, setCampus] = useState(v.pin ? v.pin.campus : 'downhill');
+  const b = v.pin && v.pin.b ? BUILDINGS[v.pin.b] : null;
   const here = v.pin && v.pin.campus === campus;
-  return (
-    <div className="field">{t('Mark it on the map', '在地圖上標示位置')}
-      <Segmented value={campus} onChange={setCampus} items={[['downhill', t('Downhill', '山下')], ['uphill', t('Uphill', '山上')]]} />
-      <PanMap key={campus} src={`./img/map-${campus}.jpg`} alt={t('NCCU campus map', '政大校園地圖')} height={260} zoom={0.5} center={here ? v.pin : MAP_CENTER[campus]}
-        pins={here ? [{ key: 'pin', x: v.pin.x, y: v.pin.y, icon: 'pin', label: v.building.trim() || t('Pickup', '取餐'), focus: true }] : []}
-        onTap={p => set({ ...v, pin: { campus, ...p } })} />
-      <div className="between"><span className="muted small">{v.pin ? t('Tap another spot to move the pin.', '點其他位置可以移動標記。') : t('Tap where students should go. Without a pin, the listing won’t show on the map.', '點地圖上的取餐位置。沒有標示的話，活動不會出現在地圖上。')}</span>
-        {v.pin && <button className="btn link" onClick={() => set({ ...v, pin: null })}>{t('Remove pin', '移除標記')}</button>}</div>
-    </div>
-  );
+  const tap = p => { const k = buildingAt(campus, p.x, p.y);
+    if (k) set({ ...v, building: '', pin: { campus, x: BUILDINGS[k].x, y: BUILDINGS[k].y, b: k } });
+    else set({ ...v, building: v.pin && !v.pin.b ? v.building : '', pin: { campus, ...p } }); };
+  const side = c => (c === 'downhill' ? t('Downhill', '山下') : t('Uphill', '山上'));
+  const preview = v.pin ? L(place(v.building.trim() || '…', pickupPin(v)).short) : '';
+  return <>
+    <div className="field">{t('Pickup location', '取餐地點')}
+      <div className={'pick-sel' + (v.pin ? ' on' : '')}>
+        <Icon n="pin" s={18} />
+        {b ? <div className="grow"><b>{L(b.name)}</b><div className="small">{side(b.campus)} · {t('picked on the map', '已在地圖上選取')}</div></div>
+          : v.pin ? <input className="grow" value={v.building} maxLength={40} autoFocus onChange={e => set({ ...v, building: e.target.value })} placeholder={t('Name this spot, e.g. Si Wei Blvd booth', '幫這個位置取名，例：四維道攤位')} />
+          : <span className="grow">{t('Tap a building on the map below', '請在下方地圖點選取餐大樓')}</span>}
+        {b && <Icon n="check" s={18} />}
+      </div></div>
+    <Segmented value={campus} onChange={setCampus} items={[['downhill', t('Downhill', '山下')], ['uphill', t('Uphill', '山上')]]} />
+    <PanMap key={campus} src={`./img/map-${campus}.jpg`} alt={t('NCCU campus map', '政大校園地圖')} height={280} zoom={0.55} center={here ? v.pin : MAP_CENTER[campus]}
+      pins={here ? [{ key: 'pin', x: v.pin.x, y: v.pin.y, icon: 'pin', label: b ? L(b.pin) : v.building.trim() || t('Pickup', '取餐'), focus: true }] : []}
+      onTap={tap} />
+    <div className="muted small">{!v.pin ? t('Tap the building where students pick up. Drag or pinch to move the map.', '點同學要去取餐的大樓，地點會自動填入。可拖曳、縮放地圖。')
+      : b ? t('Wrong building? Tap another one.', '選錯了？直接點其他大樓就能更換。')
+      : t('No building here, so a pin was dropped. Name the spot above, or tap a building instead.', '這裡沒有對應的大樓，已放上標記。請在上方幫位置取名，或改點一棟大樓。')}</div>
+    <div className="rowflex"><label className="field" style={{ flex: 1 }}>{t('Floor (optional)', '樓層（選填）')}<input value={v.floor || ''} maxLength={10} onChange={e => set({ ...v, floor: e.target.value })} placeholder={t('e.g. 2', '例：2')} /></label>
+      <label className="field" style={{ flex: 1.4 }}>{t('Room (optional)', '教室／位置（選填）')}<input value={v.room || ''} maxLength={30} onChange={e => set({ ...v, room: e.target.value })} placeholder={t('e.g. 260 or Lobby', '例：260、大廳')} /></label></div>
+    {v.pin && <Banner icon="pin" title={t('Students will see', '同學會看到')}>{preview}</Banner>}
+  </>;
 }
 
 function ListingForm({ v, set }) {
@@ -130,8 +155,7 @@ function ListingForm({ v, set }) {
       <label className="field">{t('Event name', '活動名稱')}<input value={tx('event')} onChange={e => setTx('event', e.target.value)} /></label>
       <PhotoPicker v={v} set={set} /></Card>
     <Card><div className="h3">{t('Pickup', '取餐')}</div>
-      <label className="field">{t('Pickup location', '取餐地點')}<input value={v.building} maxLength={60} onChange={e => set({ ...v, building: e.target.value })} placeholder={t('e.g. Social Sciences Bldg 2F, Room 260', '例：社資中心 2F 260 教室')} /></label>
-      <PinPicker v={v} set={set} />
+      <PickupPicker v={v} set={set} />
       <div className="rowflex"><label className="field" style={{ flex: 1 }}>{t('Date', '日期')}<input type="date" value={v.date} onChange={e => set({ ...v, date: e.target.value })} /></label>
         <label className="field" style={{ flex: 1 }}>{t('Booking closes', '預約截止')}<input type="time" value={v.bookBy} onChange={e => set({ ...v, bookBy: e.target.value })} /></label></div></Card>
     <Card><div className="h3">{t('Meals', '餐點')}</div>
@@ -159,13 +183,13 @@ export function NewListing() {
 }
 
 export function PreviewListing({ params }) {
-  const { reset, back, t, L, dispatch, state } = useApp(); const v = params.v; const b = place(v.building, v.pin); const [busy, setBusy] = useState(false);
+  const { reset, back, t, L, dispatch, state } = useApp(); const v = params.v; const b = place(pickupText(v), pickupPin(v)); const [busy, setBusy] = useState(false);
   const p = toPayload(v);
   const publish = async () => { setBusy(true); const r = await dispatch({ type: 'publish', data: { ...p, org_id: state.org.id } }); setBusy(false); if (!r.error) reset('listings'); };
   return (
     <Screen bottom={<><Btn disabled={busy} onClick={publish}>{busy ? t('Publishing…', '發布中…') : t('Publish listing', '發布活動')}</Btn><button className="btn link" onClick={back}>{t('Edit details', '修改內容')}</button></>}>
       <Header title={t('Preview listing', '預覽活動')} />
-      <Banner tone="acc" icon="info" title={t('This is how students will see your listing.', '學生會看到這樣的活動頁。')} />
+      <Banner tone="acc" icon="eye" title={t('This is how students will see your listing.', '學生會看到這樣的活動頁。')} />
       <Food k={v.img} h={170} />
       <Card><div className="between"><div className="h2">{L({ en: p.event_en, zh: p.event_zh })}</div><Pill>{t(`${v.total} left`, `剩 ${v.total} 份`)}</Pill></div><div className="muted">{L({ en: state.org.name_en, zh: state.org.name_zh })}</div>
         <Row icon="pin" title={L(b.short)} /><Row icon="clock" title={t(`${v.date} · book by ${v.bookBy} · pick up within 15 min`, `${v.date} · ${v.bookBy} 前預約 · 15 分鐘內取餐`)} /></Card>
@@ -203,11 +227,12 @@ export function Manage({ params }) {
 
 export function EditListing({ params }) {
   const { state, back, t, L, dispatch } = useApp(); const l = state.listings[params.id]; const c = counts(l);
-  const old = BUILDINGS[l.building]; // listings made before map pins: turn the building key into text + pin
+  const old = BUILDINGS[l.building]; // listings made before map pins: the building key becomes a picked building
+  const pin = old ? { campus: old.campus, x: old.x, y: old.y, b: l.building } : l.pin;
   const [v, setV] = useState({ event: l.event, meal: l.meal, allergens: l.allergens, storage: l.storage, date: l.date,
-    building: old ? L(old.short) : l.building, pin: old ? { campus: old.campus, x: old.x, y: old.y } : l.pin, bookBy: l.bookBy, total: l.total, img: l.img, veg: l.veg });
+    building: pin && pin.b ? '' : l.building, pin, floor: (pin && pin.floor) || '', room: (pin && pin.room) || '', bookBy: l.bookBy, total: l.total, img: l.img, veg: l.veg });
   const min = c.reserved + c.collected + c.offered;
-  const save = async () => { const e = !v.building.trim() ? t('Enter the pickup location.', '請填寫取餐地點。') : !(+v.total >= 1) ? t('Enter how many portions (at least 1).', '請填寫份數（至少 1 份）。') : null;
+  const save = async () => { const e = pickupError(v, t) || (!(+v.total >= 1) ? t('Enter how many portions (at least 1).', '請填寫份數（至少 1 份）。') : null);
     if (e) return dispatch({ type: 'error', msg: e });
     if (+v.total < min) return dispatch({ type: 'error', msg: t(`Portions can't go below ${min}.`, `份數不能少於 ${min}。`) });
     const r = await dispatch({ type: 'editListing', id: l.id, data: toPayload(v) }); if (!r.error) back(); };

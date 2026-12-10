@@ -80,7 +80,8 @@ export function build(db, loc, ui) {
   const thisSem = myRes.filter(r => ms(r.booked_at) >= sem);
   const collected = thisSem.filter(r => r.status === 'collected');
   const months = [...Array(5)].map((_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 4 + i); return d; });
-  const monthKg = months.map(d => Math.round(myRes.filter(r => r.status === 'collected' && ymd(r.collected_at).slice(0, 7) === ymd(d).slice(0, 7)).length * KG_PER_MEAL * 10) / 10);
+  const monthMeals = months.map(d => myRes.filter(r => r.status === 'collected' && ymd(r.collected_at).slice(0, 7) === ymd(d).slice(0, 7)).length);
+  const monthKg = monthMeals.map(n => Math.round(n * KG_PER_MEAL * 10) / 10);
 
   const p = db.profile || {};
   const myOrg = db.myOrgId ? orgById[db.myOrgId] || null : null;
@@ -94,7 +95,7 @@ export function build(db, loc, ui) {
       const l = listings[r.listing_id];
       return { id: r.id, img: l.img, meal: l.meal, event: l.event, date: ymd(r.collected_at) === ymd(now) ? { en: 'Today', zh: '今天' } : { en: md(r.collected_at), zh: md(r.collected_at) }, kg: KG_PER_MEAL };
     }),
-    impact: { meals: collected.length, kg: Math.round(collected.length * KG_PER_MEAL * 10) / 10, months: monthKg, monthLabels: months.map(d => d.getMonth() + 1) },
+    impact: { meals: collected.length, kg: Math.round(collected.length * KG_PER_MEAL * 10) / 10, months: monthKg, monthMeals, monthLabels: months.map(d => d.getMonth() + 1) },
     notify: p.notify || {}, accessibility: p.accessibility_status === 'approved', accessibilityStatus: p.accessibility_status || 'none',
     notifications: db.notifications,
     flash: ui.flash, error: ui.error,

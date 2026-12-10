@@ -44,6 +44,7 @@ export function MapScreen() {
         <div className="between"><div><div className="h2">{L(by[sel].b.name)}</div><div className="muted small">{t(campus === 'downhill' ? 'Downhill' : 'Uphill', campus === 'downhill' ? '山下' : '山上')} · {t(`${by[sel].list.length} listing${by[sel].list.length > 1 ? 's' : ''}`, `${by[sel].list.length} 個活動`)}</div></div><button className="icon-btn" onClick={() => setSel(null)}><Icon n="x" s={16} /></button></div>
         {by[sel].list.map(l => { const c = counts(l); return (
           <Card key={l.id} onClick={() => { setSel(null); nav('meal', { id: l.id }); }}><div className="rowflex"><Food k={l.img} h={48} r={10} style={{ width: 48 }} /><div className="grow"><b>{L(l.meal)}</b><div className="muted small">{L(l.event)}</div>
+            <div className="muted small rowflex" style={{ gap: 4 }}><Icon n="pin" s={12} />{L(place(l.building, l.pin).short)}</div>
             {c.available ? <span className="small" style={{ color: 'var(--p)' }}>{t(`${c.available} left`, `剩 ${c.available} 份`)}</span> : <span className="small" style={{ color: 'var(--red)' }}>{t(`Full · ${l.waitlist} waiting`, `已額滿 · ${l.waitlist} 人候補`)}</span>}</div><Icon n="right" s={18} c="#8A9B97" /></div></Card>); })}
         <Btn onClick={() => { const b = sel; setSel(null); nav('buildingList', { b, ...filters }); }}>{t('View all meals', '查看全部餐點')}</Btn>
       </Sheet>}
@@ -76,7 +77,7 @@ export function BuildingList({ params }) {
 }
 
 export function PickupLocation({ params }) {
-  const { state, back, t, L } = useApp(); const l = state.listings[params.id]; const b = place(l.building);
+  const { state, back, t, L } = useApp(); const l = state.listings[params.id]; const b = place(l.building, l.pin);
   const mine = state.booking && state.booking.status === 'reserved' && state.booking.listingId === l.id ? state.booking : null;
   return (
     <Screen bottom={<Btn onClick={back}>{t('Back', '返回')}</Btn>}>
