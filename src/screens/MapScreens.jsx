@@ -38,7 +38,7 @@ export function MapScreen() {
       <PanMap key={campus} src={`./img/map-${campus}.jpg`} alt={t('NCCU campus map', '政大校園地圖')} height={470} zoom={0.6} center={MAP_CENTER[campus]}
         pins={pins.map(([k, { b, list }]) => ({ key: k, x: b.x, y: b.y, label: L(b.pin), count: list.length, focus: sel === k, onClick: () => setSel(k) }))} />
       <div className="muted small">{t('Drag to explore · pinch or scroll to zoom', '拖曳查看其他區域 · 雙指或滾輪縮放')}</div>
-      {!pins.length && <Banner tone="note" icon="info" title={campus === 'uphill' ? t('No meals uphill right now', '山上目前沒有餐點') : t('No meals match your filters', '沒有符合篩選的餐點')} />}
+      {!pins.length && <Banner tone="acc" icon="info" title={campus === 'uphill' ? t('No meals uphill right now', '山上目前沒有餐點') : t('No meals match your filters', '沒有符合篩選的餐點')} />}
       <div className="muted small">ⓘ {t('Map: NCCU official campus map', '地圖來源：政大官方校園地圖')}</div>
       {sel && by[sel] && <Sheet onClose={() => setSel(null)}>
         <div className="between"><div><div className="h2">{L(by[sel].b.name)}</div><div className="muted small">{t(campus === 'downhill' ? 'Downhill' : 'Uphill', campus === 'downhill' ? '山下' : '山上')} · {t(`${by[sel].list.length} listing${by[sel].list.length > 1 ? 's' : ''}`, `${by[sel].list.length} 個活動`)}</div></div><button className="icon-btn" onClick={() => setSel(null)}><Icon n="x" s={16} /></button></div>
@@ -61,7 +61,7 @@ export function MapScreen() {
 export function BuildingList({ params }) {
   const { nav, t, L } = useApp();
   const g = useListingsByPlace({ veg: params.veg, available: params.available })[params.b];
-  if (!g) return <Screen tabs={<StudentTabs active="map" />}><Header title={t('Map', '地圖')} /><Banner tone="note" icon="info" title={t('No meals here right now', '這裡目前沒有餐點')} /></Screen>;
+  if (!g) return <Screen tabs={<StudentTabs active="map" />}><Header title={t('Map', '地圖')} /><Banner tone="acc" icon="info" title={t('No meals here right now', '這裡目前沒有餐點')} /></Screen>;
   const { b, list } = g;
   return (
     <Screen tabs={<StudentTabs active="map" />}>
