@@ -74,7 +74,7 @@ function ListingCard({ l }) {
 
 export function Listings() {
   const { state, nav, t, L, dispatch } = useApp(); const mine = myListings(state); const o = state.org || {};
-  // a listing moves to Past when the organizer ends it, or on its own once the last pickup window is over
+  // a listing moves to Past when the organizer ends it, or on its own once it's over (all collected, or closed with nobody left to pick up)
   const active = mine.filter(l => !l.ended && !l.over), past = mine.filter(l => l.ended || l.over);
   return (
     <Screen tabs={<OrgTabs active="listings" />}>

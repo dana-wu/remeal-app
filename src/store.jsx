@@ -36,9 +36,11 @@ const errText = (e, lang) => {
 };
 
 const ms = d => (d ? new Date(d).getTime() : null);
-// After booking closes, the last pickup can be up to 15 min (+5 with accessibility support) later.
-// Past that, a listing counts as over even if the organizer never pressed "End listing".
-const PICKUP_GRACE_MS = 20 * 60 * 1000;
+// A listing is over (taken down) even if the organizer never pressed "End listing" when either
+//  · every portion has been collected, or
+//  · booking has closed and nobody is still due to pick up (no open reservations or waitlist offers).
+// Past the deadline with pickups still pending it stays up, and the organizer can still extend the deadline.
+const isOver = (x, closed) => (x.collected_count || 0) >= x.total || (closed && (x.reserved_count || 0) + (x.offered_count || 0) === 0);
 
 // Turn database rows into the shapes the screens already use
 export function build(db, loc, ui) {
@@ -56,7 +58,7 @@ export function build(db, loc, ui) {
       event: { en: x.event_en, zh: x.event_zh }, meal: { en: x.meal_en, zh: x.meal_zh },
       allergens: { en: x.allergens_en, zh: x.allergens_zh }, storage: { en: x.storage_en, zh: x.storage_zh },
       org: o ? { en: o.name_en, zh: o.name_zh } : { en: '', zh: '' },
-      bookBy: hm(x.book_by), bookByAt: ms(x.book_by), date: ymd(x.book_by), closed: ms(x.book_by) < now, over: ms(x.book_by) + PICKUP_GRACE_MS < now,
+      bookBy: hm(x.book_by), bookByAt: ms(x.book_by), date: ymd(x.book_by), closed: ms(x.book_by) < now, over: isOver(x, ms(x.book_by) < now),
       isNew: now - ms(x.created_at) < 30 * 60 * 1000,
       reservedCount: x.reserved_count, collectedCount: x.collected_count, offeredCount: x.offered_count, waitlist: x.waiting_count,
       reservations: mine ? (resByListing[x.id] || []).map(r => ({

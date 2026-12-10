@@ -281,7 +281,7 @@ export function MealCard({ l, onOpen }) {
     <Card onClick={onOpen} style={{ padding: 0, overflow: 'hidden' }}>
       <Food k={l.img} h={150} r={0} />
       <div style={{ padding: '4px 16px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div className="between"><div className="h3" style={{ fontSize: 17 }}>{L(l.event)}</div>{full ? <Pill tone="red">{t(`Full · ${l.waitlist} waiting`, `已額滿 · ${l.waitlist} 人候補`)}</Pill> : <Pill>{t(`${c.available} left`, `剩 ${c.available} 份`)}</Pill>}</div>
+        <div className="between"><div className="h3" style={{ fontSize: 17 }}>{L(l.event)}</div>{l.closed ? <Pill tone="gray">{t('Booking closed', '已截止預約')}</Pill> : full ? <Pill tone="red">{t(`Full · ${l.waitlist} waiting`, `已額滿 · ${l.waitlist} 人候補`)}</Pill> : <Pill>{t(`${c.available} left`, `剩 ${c.available} 份`)}</Pill>}</div>
         <div className="muted">{L(l.org)} · {L(l.meal)}</div>
         <div className="between"><div className="muted rowflex" style={{ gap: 4 }}><Icon n="pin" s={14} />{L(place(l.building, l.pin).short)} · <Icon n="clock" s={14} />{t(`Book by ${l.bookBy}`, `${l.bookBy} 前預約`)}</div></div>
       </div>
@@ -295,7 +295,7 @@ export function Home() {
   const b = state.booking && state.booking.status === 'reserved' ? state.booking : null;
   const done = state.booking && state.booking.status === 'collected' ? state.booking : null;
   const offer = state.waitlist && state.waitlist.offered ? state.waitlist : null;
-  const list = state.order.map(id => state.listings[id]).filter(l => !l.ended && !l.closed)
+  const list = state.order.map(id => state.listings[id]).filter(l => !l.ended && !l.over)
     .filter(l => f === 'all' || (f === 'veg' ? l.veg : true))
     .filter(l => !q || [L(l.event), L(l.meal), L(place(l.building, l.pin).name)].join(' ').toLowerCase().includes(q.toLowerCase()));
   return (
@@ -330,7 +330,7 @@ export function Meal({ params }) {
   let bottom;
   if (myB && myB.listingId === l.id) bottom = <Btn icon="qr" onClick={() => nav('pass')}>{t('View pickup pass', '查看取餐證')}</Btn>;
   else if (offer && !myB) bottom = <><Btn onClick={() => nav('review', { id: l.id })}>{t('Book your portion', '預約保留給你的餐點')}</Btn><div className="muted small" style={{ textAlign: 'center' }}>{t(`Held for you until ${hm(state.waitlist.offeredUntil)}`, `為你保留到 ${hm(state.waitlist.offeredUntil)}`)}</div></>;
-  else if (l.ended || l.closed) bottom = <div className="muted" style={{ textAlign: 'center' }}>{t('Booking for this listing has closed.', '這個活動已截止預約。')}</div>;
+  else if (l.ended || l.over || l.closed) bottom = <div className="muted" style={{ textAlign: 'center' }}>{t('Booking for this listing has closed.', '這個活動已截止預約。')}</div>;
   else if (full) bottom = <>{onWait ? <Btn onClick={() => nav('waitStatus')}>{t('View waitlist status', '查看候補狀態')}</Btn> : <Btn onClick={() => nav('joinWait', { id: l.id })}>{t('Join waitlist', '加入候補')}</Btn>}<div className="muted small" style={{ textAlign: 'center' }}>{t('No meal is reserved while you are on the waitlist.', '候補期間不會保留餐點給你。')}</div></>;
   else if (myB) bottom = <><div className="muted small" style={{ textAlign: 'center' }}>{t('You already have a reservation. Collect or cancel it first.', '你已經有一筆預約，請先取餐或取消。')}</div><Btn kind="secondary" onClick={() => nav('pass')}>{t('View my pickup pass', '查看我的取餐證')}</Btn></>;
   else bottom = <Btn onClick={() => nav('review', { id: l.id })}>{t('Review booking', '確認預約內容')}</Btn>;
