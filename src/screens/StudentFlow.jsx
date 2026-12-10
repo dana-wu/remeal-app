@@ -258,7 +258,7 @@ export function Rules({ params = {} }) {
   return (
     <Screen bottom={<Btn onClick={go}>{t('Let’s get started', '開始使用')}<Icon n="arrow" s={20} /></Btn>}>
       <Header title={t('How it works', '使用方式')} />
-      <div style={{ textAlign: 'center' }}><div className="h2" style={{ fontSize: 24 }}>{t('Share food. Rescue meals.', '分享食物，搶救剩食。')}</div>
+      <div style={{ textAlign: 'center' }}><div className="h2" style={{ fontSize: 24 }}>{t('Share food. Save meals.', '分享食物，搶救剩食。')}</div>
         <div className="muted" style={{ fontSize: 14, marginTop: 4 }}>{t('One account. You can do both.', '同一個帳號，兩種都能做。')}</div></div>
       {sections.map(([ic, title, steps], i) => (
         <section key={ic} className={'how' + (i ? ' how-sep' : '')}>

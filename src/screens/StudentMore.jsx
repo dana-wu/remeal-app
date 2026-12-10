@@ -84,7 +84,7 @@ const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep'
 const FOOD_KG_PER_MEAL = 0.35;
 
 export function Impact() {
-  const { state, nav, t, lang } = useApp(); const im = state.impact;
+  const { state, nav, t } = useApp(); const im = state.impact;
   const meals = im.monthMeals || im.months.map(kg => Math.round(kg / 0.7));
   const max = Math.max(1, ...meals);
   const mon = i => t(MONTHS_EN[im.monthLabels[i] - 1], im.monthLabels[i] + '月');
@@ -98,7 +98,7 @@ export function Impact() {
       <div className="impact-hero">
         <Icon n="bowl" s={40} w={1.8} />
         <div className="impact-n">{im.meals}</div>
-        <div className="h2">{lang === 'zh' ? <>份餐點<span className="hl">已被拯救</span></> : <>{im.meals === 1 ? 'meal' : 'meals'} <span className="hl">rescued</span></>}</div>
+        <div className="h2">{t(im.meals === 1 ? 'meal rescued' : 'meals rescued', '份餐點已拯救')}</div>
         <div className="muted">{t('Every meal makes a difference.', '每一份餐點都有意義。')}</div>
       </div>
       <div className="impact-2">
@@ -143,9 +143,9 @@ export function Leaderboard() {
         : !rows.length ? <Card><div className="muted" style={{ textAlign: 'center' }}>{t('No meals rescued yet this semester', '本學期還沒有人領取餐點')}</div></Card>
         : <>
           <div className="podium">{podium.map(r => (
-            <div key={r.rank} className={`pod r${r.rank}` + (r.me ? ' me' : '')}>
+            <div key={r.rank} className={'pod' + (r.rank === 1 ? ' first' : '') + (r.me ? ' me' : '')}>
               {r.rank === 1 && <Icon n="crown" s={22} w={1.8} />}
-              <div className="pod-av">{people ? r.name.slice(0, 1) : <Icon n="users" s={18} />}</div>
+              <div className="pod-av">{people ? (r.me ? t('Y', '你') : r.name.slice(0, 1)) : <Icon n="users" s={18} />}</div>
               <b className="pod-name">{r.label}</b>
               <div className="muted">{meals(r.meals)}</div>
               <span className="pod-rank">#{r.rank}</span>
@@ -154,7 +154,7 @@ export function Leaderboard() {
             : <span>{t('Not in the top 10 yet. Rescue a meal to climb!', '還沒進前 10 名，領一份餐點衝排名吧！')}</span>}</div>}
           {rows.length > 3 && <Card style={{ padding: '8px 16px' }}><table className="lb">
             <thead><tr><th>{t('Rank', '排名')}</th><th>{people ? t('Participant', '參與者') : t('Department', '系所')}</th><th>{t('Meals', '份數')}</th></tr></thead>
-            <tbody>{rows.slice(3).map(r => <tr key={r.rank} className={r.me ? 'me' : ''}><td>{r.rank}</td><td><b>{r.label}</b>{people && <div className="muted small">{deptName(r.dept, lang)}</div>}</td><td>{r.meals}</td></tr>)}</tbody>
+            <tbody>{rows.slice(3).map(r => <tr key={r.rank} className={r.me ? 'me' : ''}><td>{r.rank}</td><td><b>{r.label}</b>{people && <span className="muted"> {deptName(r.dept, lang)}</span>}</td><td>{r.meals}</td></tr>)}</tbody>
           </table></Card>}
         </>}
       <div className="muted small" style={{ textAlign: 'center' }}>{t('Ranked by meals rescued this semester.', '依本學期拯救的餐點數排名。')}{people && <><br />{t('Names are masked.', '姓名已部分遮蔽。')}</>}</div>
