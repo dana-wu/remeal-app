@@ -155,3 +155,16 @@ export const DEPT_CODES = {
 };
 export const deptFromStudentId = id => DEPT_CODES[String(id || '').slice(3, 6)] || '';
 export const deptName =(zh, lang) => { const d = DEPARTMENTS.find(x => x[0] === zh); return lang === 'zh' || !d ? zh : d[1]; };
+// Short department names for tight spots like the leaderboard table.
+const DEPT_SHORT = {
+  資訊管理學系: ['資管系', 'MIS'], 財務管理學系: ['財管系', 'Finance'], 企業管理學系: ['企管系', 'BA'], 會計學系: ['會計系', 'Accounting'],
+  金融學系: ['金融系', 'Banking'], 國際經營與貿易學系: ['國貿系', 'IB'], 統計學系: ['統計系', 'Statistics'], 風險管理與保險學系: ['風管系', 'RMI'],
+  經濟學系: ['經濟系', 'Economics'], 財政學系: ['財政系', 'Public Finance'], 公共行政學系: ['公行系', 'Public Admin'], 地政學系: ['地政系', 'Land Econ'],
+  政治學系: ['政治系', 'PoliSci'], 社會學系: ['社會系', 'Sociology'], 民族學系: ['民族系', 'Ethnology'], 外交學系: ['外交系', 'Diplomacy'],
+  法律學系: ['法律系', 'Law'], 中國文學系: ['中文系', 'Chinese Lit'], 歷史學系: ['歷史系', 'History'], 哲學系: ['哲學系', 'Philosophy'], 教育學系: ['教育系', 'Education'],
+  心理學系: ['心理系', 'Psychology'], 應用數學系: ['應數系', 'Math'], 資訊科學系: ['資科系', 'CS'], 傳播學院: ['傳院', 'Comm'],
+  英國語文學系: ['英文系', 'English'], 日本語文學系: ['日文系', 'Japanese'], 韓國語文學系: ['韓文系', 'Korean'], 歐洲語文學系: ['歐文系', 'European Lang'],
+  斯拉夫語文學系: ['斯語系', 'Slavic'], 阿拉伯語文學系: ['阿語系', 'Arabic'], 土耳其語文學系: ['土語系', 'Turkish'], 東南亞語文學系: ['東南亞系', 'SE Asian'],
+  數位內容與科技學士學位學程: ['數位內容', 'DCT'], 電子物理學士學位學程: ['電物學程', 'EP'], 人工智慧應用學士學位學程: ['AI 學程', 'AI'], 國際學院: ['國際學院', 'Intl College'],
+};
+export const deptShort = (zh, lang) => { const d = DEPT_SHORT[zh]; return d ? d[lang === 'zh' ? 0 : 1] : deptName(zh, lang); };

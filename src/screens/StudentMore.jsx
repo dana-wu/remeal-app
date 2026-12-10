@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabase.js';
 import { useApp } from '../store.jsx';
-import { place, semesterName, deptName, DEPARTMENTS, hm, md } from '../data.js';
+import { place, semesterName, deptName, deptShort, DEPARTMENTS, hm, md } from '../data.js';
 import { Screen, Header, Btn, Card, Pill, Icon, Food, Globe, StudentTabs, Row, Banner, Toggle, Segmented, Section } from '../ui.jsx';
 
 export function Bookings({ params = {} }) {
@@ -81,83 +81,86 @@ export function Profile() {
 }
 
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const FOOD_KG_PER_MEAL = 0.35;
 
 export function Impact() {
   const { state, nav, t } = useApp(); const im = state.impact;
   const meals = im.monthMeals || im.months.map(kg => Math.round(kg / 0.7));
-  const max = Math.max(1, ...meals);
+  const max = Math.max(1, ...meals); const last = meals.length - 1;
   const mon = i => t(MONTHS_EN[im.monthLabels[i] - 1], im.monthLabels[i] + '月');
-  const now = meals[meals.length - 1], diff = now - meals[meals.length - 2];
+  const now = meals[last], diff = now - meals[last - 1], prev = im.monthLabels[last - 1];
   const [campus, setCampus] = useState(null); const [how, setHow] = useState(false);
   useEffect(() => { supabase.rpc('campus_stats').then(({ data }) => setCampus(data)); }, []);
   return (
     <Screen>
       <Header title={t('My impact', '我的影響力')} />
-      <div style={{ textAlign: 'center' }}><span className="chip">{t(semesterName('en'), semesterName('zh'))}</span></div>
+      <div className="muted sub-title">{t(semesterName('en'), semesterName('zh'))}</div>
       <div className="impact-hero">
-        <Icon n="bowl" s={40} w={1.8} />
-        <div className="impact-n">{im.meals}</div>
-        <div className="h2">{t(im.meals === 1 ? 'meal rescued' : 'meals rescued', '份餐點已拯救')}</div>
-        <div className="muted">{t('Every meal makes a difference.', '每一份餐點都有意義。')}</div>
+        <Icon n="bowl" s={56} w={1.8} />
+        <div><div className="impact-n">{im.meals}</div><div className="impact-l">{t(im.meals === 1 ? 'meal rescued' : 'meals rescued', '已拯救餐點（份）')}</div></div>
       </div>
       <div className="impact-2">
-        <Card><div className="impact-v">{Math.round(im.meals * FOOD_KG_PER_MEAL * 10) / 10} kg</div><div className="muted">{t('Estimated food saved', '估計拯救的食物')}</div></Card>
-        <Card><div className="impact-v">{im.kg} kg CO₂e</div><div className="muted">{t('Estimated emissions avoided', '估計減少的排放')}</div></Card>
+        <div><div className="impact-v">{Math.round(im.meals * FOOD_KG_PER_MEAL * 10) / 10} kg</div><div className="muted">{t('Estimated food saved', '估計拯救的食物')}</div></div>
+        <i />
+        <div><div className="impact-v">{im.kg} kg CO₂e</div><div className="muted">{t('Estimated emissions avoided', '估計減少的排放')}</div></div>
       </div>
       <Card>
-        <div className="between"><div className="h3">{t('Meals rescued by month', '每月拯救的餐點')}</div><span className="pill yellow">{mon(meals.length - 1)}</span></div>
-        <div><div className="h2">{t(`${now} meal${now === 1 ? '' : 's'} this month`, `本月 ${now} 份`)}</div>
-          <div className="muted">{diff === 0 ? t('Same as last month', '和上個月一樣') : t(`${diff > 0 ? '+' : ''}${diff} vs ${MONTHS_EN[im.monthLabels[meals.length - 2] - 1]}`, `比 ${im.monthLabels[meals.length - 2]} 月${diff > 0 ? '多' : '少'} ${Math.abs(diff)} 份`)}</div></div>
-        <div className="bars">{meals.map((v, i) => <div key={i}><span className="bar-v">{v}</span><i style={{ height: Math.max(3, (v / max) * 90) }} /><span className={i === meals.length - 1 ? 'bar-now' : ''}>{mon(i)}</span></div>)}</div>
-        <div className="muted small" style={{ textAlign: 'center' }}>{t('Completed pickups · last 5 months', '已完成的取餐 · 近 5 個月')}</div>
+        <div><div className="h3" style={{ fontSize: 16 }}>{t('Meals rescued by month', '每月拯救的餐點')}</div>
+          <div className="h3" style={{ marginTop: 8 }}>{t(`${now} meal${now === 1 ? '' : 's'} this month`, `本月 ${now} 份`)}</div>
+          <div className="muted">{diff === 0 ? t(`Same as ${MONTHS_LONG[prev - 1]}`, `和 ${prev} 月一樣`) : t(`${diff > 0 ? '+' : '−'}${Math.abs(diff)} vs ${MONTHS_LONG[prev - 1]}`, `比 ${prev} 月${diff > 0 ? '多' : '少'} ${Math.abs(diff)} 份`)}</div></div>
+        <div className="bars">{meals.map((v, i) => <div key={i} className={i === last ? 'now' : ''}><span className="bar-v">{v}</span><i style={{ height: v ? Math.max(4, (v / max) * 80) : 0 }} /><span className="bar-m">{mon(i)}</span></div>)}</div>
+        <div className="muted small">{t('Completed pickups.', '已完成的取餐。')}</div>
       </Card>
-      <Card><div className="rowflex" style={{ gap: 14 }}><Icon n="users" s={30} w={1.6} c="var(--p)" /><div className="impact-div" />
-        <div><div className="h3">{t('Campus impact', '全校影響力')}</div><div className="muted">{campus ? <>{t(`${campus.meals} meals rescued`, `已拯救 ${campus.meals} 份餐點`)}<br />{t(`${campus.kg} kg CO₂e estimated`, `估計減少 ${campus.kg} kg CO₂e`)}</> : '…'}</div></div></div></Card>
-      <Btn kind="secondary" icon="trophy" onClick={() => nav('leaderboard')}>{t('View leaderboard', '查看排行榜')}<Icon n="arrow" s={18} /></Btn>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
-        <button className="btn link" onClick={() => setHow(h => !h)}>{t('How we estimate impact', '影響力怎麼估算')} ⓘ</button>
-        <div className="muted small" style={{ marginTop: 4 }}>{how ? t(`Each rescued meal counts as about ${FOOD_KG_PER_MEAL} kg of food and 0.7 kg CO₂e avoided. Only completed pickups count.`, `每份拯救的餐點約等於 ${FOOD_KG_PER_MEAL} kg 食物、減少 0.7 kg CO₂e；只計算已完成的取餐。`)
-          : t('Estimates use 0.7 kg CO₂e per rescued meal.', '估算基準：每份餐點約減少 0.7 kg CO₂e。')}</div>
+      <div className="campus"><Icon n="users" s={28} w={1.6} /><i />
+        <div><div className="h3">{t('Campus impact', '全校影響力')}</div>
+          <div className="muted">{campus ? t(`${campus.meals} meals · ${campus.kg} kg CO₂e estimated`, `${campus.meals} 份餐點 · 估計減少 ${campus.kg} kg CO₂e`) : '…'}</div></div></div>
+      <Btn kind="secondary" onClick={() => nav('leaderboard')}>{t('View leaderboard', '查看排行榜')}<Icon n="arrow" s={18} /></Btn>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 4 }}>
+        <button className="btn link" onClick={() => setHow(h => !h)}>{t('How we estimate impact', '影響力如何估算')}</button>
+        <div className="muted small">{how ? t(`Each rescued meal counts as about ${FOOD_KG_PER_MEAL} kg of food and 0.7 kg CO₂e avoided. Only completed pickups count.`, `每份餐點以 ${FOOD_KG_PER_MEAL} kg 食物、減少 0.7 kg CO₂e 估算，只計算已完成的取餐。`)
+          : t('Estimates use 0.7 kg CO₂e per rescued meal.', '每份餐點以減少 0.7 kg CO₂e 估算。')}</div>
       </div>
     </Screen>
   );
 }
 
-// Top three on a podium (#1 in the middle, raised and yellow), the rest in a table.
+// Top three on a podium (#1 in the middle, the only yellow), the rest in a table.
+const mask = n => (/[㐀-鿿]/.test(n || '') ? n.replace(/O/g, '○') : n || '');
 export function Leaderboard() {
   const { t, lang } = useApp(); const [tab, setTab] = useState('students');
   const [d, setD] = useState(null);
   useEffect(() => { supabase.rpc('leaderboard').then(({ data }) => setD(data || { students: [], departments: [] })); }, []);
   const people = tab === 'students';
-  const rows = d ? d[tab].map((r, i) => ({ ...r, rank: i + 1, label: people ? (r.me ? t('You', '你') : r.name) : deptName(r.dept, lang) })) : [];
+  const rows = d ? d[tab].map((r, i) => ({ ...r, rank: i + 1, label: people ? (r.me ? t('You', '你') : mask(r.name)) : deptName(r.dept, lang) })) : [];
   const meals = n => t(`${n} meal${n === 1 ? '' : 's'}`, `${n} 份`);
   const me = people && rows.find(r => r.me);
   const podium = [rows[1], rows[0], rows[2]].filter(Boolean);
   return (
     <Screen>
-      <Header title={t('ESG leaderboard', 'ESG 排行榜')} />
-      <div className="muted" style={{ textAlign: 'center', marginTop: -6 }}>{t(semesterName('en'), semesterName('zh'))} · {t('Completed pickups', '已完成的取餐')}</div>
+      <Header title={t('Leaderboard', '排行榜')} />
+      <div className="muted sub-title">{t(semesterName('en'), semesterName('zh'))} · {t('Completed pickups', '已完成的取餐')}</div>
       <Segmented value={tab} onChange={setTab} items={[['students', t('People', '個人')], ['departments', t('Departments', '系所')]]} />
       {!d ? <div className="muted" style={{ textAlign: 'center' }}>…</div>
         : !rows.length ? <Card><div className="muted" style={{ textAlign: 'center' }}>{t('No meals rescued yet this semester', '本學期還沒有人領取餐點')}</div></Card>
         : <>
           <div className="podium">{podium.map(r => (
-            <div key={r.rank} className={'pod' + (r.rank === 1 ? ' first' : '') + (r.me ? ' me' : '')}>
-              {r.rank === 1 && <Icon n="crown" s={22} w={1.8} />}
-              <div className="pod-av">{people ? (r.me ? t('Y', '你') : r.name.slice(0, 1)) : <Icon n="users" s={18} />}</div>
+            <div key={r.rank} className={'pod' + (r.rank === 1 ? ' first' : '')}>
+              {r.me && <span className="pod-you">{t('You', '你')}</span>}
+              {r.rank === 1 && <Icon n="crown" s={20} w={1.8} c="#B8860B" />}
+              <div className="pod-av">{people ? (r.me ? t('Y', 'Y') : (r.name || '?').slice(0, 1).toUpperCase()) : <Icon n="users" s={16} />}</div>
               <b className="pod-name">{r.label}</b>
               <div className="muted">{meals(r.meals)}</div>
-              <span className="pod-rank">#{r.rank}</span>
+              <b className="pod-rank">#{r.rank}</b>
             </div>))}</div>
-          {people && <div className="my-rank">{me ? <><span>{t('Your rank', '你的排名')} <b>#{me.rank}</b></span><i /><span>{t(`${me.meals} meals rescued`, `已拯救 ${me.meals} 份`)}</span></>
-            : <span>{t('Not in the top 10 yet. Rescue a meal to climb!', '還沒進前 10 名，領一份餐點衝排名吧！')}</span>}</div>}
-          {rows.length > 3 && <Card style={{ padding: '8px 16px' }}><table className="lb">
+          {me && <div className="my-rank">{t(`Your rank #${me.rank}`, `你的排名 #${me.rank}`)}<i />{t(`${me.meals} meals rescued`, `已拯救 ${me.meals} 份`)}</div>}
+          {people && !me && <div className="my-rank light">{t('Not in the top 10 yet. Rescue a meal to climb!', '還沒進前 10 名，領一份餐點衝排名吧！')}</div>}
+          {rows.length > 3 && <Card style={{ padding: '6px 16px' }}><table className="lb">
             <thead><tr><th>{t('Rank', '排名')}</th><th>{people ? t('Participant', '參與者') : t('Department', '系所')}</th><th>{t('Meals', '份數')}</th></tr></thead>
-            <tbody>{rows.slice(3).map(r => <tr key={r.rank} className={r.me ? 'me' : ''}><td>{r.rank}</td><td><b>{r.label}</b>{people && <span className="muted"> {deptName(r.dept, lang)}</span>}</td><td>{r.meals}</td></tr>)}</tbody>
+            <tbody>{rows.slice(3).map(r => <tr key={r.rank} className={r.me ? 'me' : ''}><td>{r.rank}</td><td><b>{r.label}</b>{people && <span className="lb-dept">{deptShort(r.dept, lang)}</span>}</td><td>{r.meals}</td></tr>)}</tbody>
           </table></Card>}
         </>}
-      <div className="muted small" style={{ textAlign: 'center' }}>{t('Ranked by meals rescued this semester.', '依本學期拯救的餐點數排名。')}{people && <><br />{t('Names are masked.', '姓名已部分遮蔽。')}</>}</div>
+      <div className="muted small" style={{ textAlign: 'center' }}>{t('Ranked by meals rescued.', '依成功領餐份數排序。')}{people && <><br />{t('Names are masked.', '姓名已部分遮蔽。')}</>}</div>
     </Screen>
   );
 }
