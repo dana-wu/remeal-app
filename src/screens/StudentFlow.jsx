@@ -258,17 +258,17 @@ export function Rules({ params = {} }) {
   return (
     <Screen bottom={<Btn onClick={go}>{t('Let’s get started', '開始使用')}<Icon n="arrow" s={20} /></Btn>}>
       <Header title={t('How it works', '使用方式')} />
-      <div><div className="big-title">{t('Share food. Rescue meals.', '分享食物，搶救剩食。')}</div>
-        <div className="muted" style={{ fontSize: 17, marginTop: 4 }}>{t('One account. You can do both.', '同一個帳號，兩種都能做。')}</div></div>
+      <div><div className="h2" style={{ fontSize: 24 }}>{t('Share food. Rescue meals.', '分享食物，搶救剩食。')}</div>
+        <div className="muted" style={{ fontSize: 14, marginTop: 4 }}>{t('One account. You can do both.', '同一個帳號，兩種都能做。')}</div></div>
       {sections.map(([ic, title, steps], i) => (
         <section key={ic} className={'how' + (i ? ' how-sep' : '')}>
-          <div className="how-head"><Icon n={ic} s={32} w={1.8} />{title}</div>
+          <div className="how-head"><Icon n={ic} s={24} w={1.8} />{title}</div>
           <ol className="steps">{steps.map(([a, b], j) => (
             <li key={a}><span className="step-n">{j + 1}</span><div><div className="h3">{a}</div><div className="muted">{b}</div></div></li>))}
           </ol>
         </section>))}
       <button className="how-qa" onClick={() => nav('faq')}>
-        <b>{t('Questions? View Q&A', '有問題嗎？查看常見問題')}<Icon n="arrow" s={18} /></b>
+        <b>{t('Questions? View Q&A', '有問題嗎？查看常見問題')}<Icon n="arrow" s={16} /></b>
         <span className="muted small">{t('Also in Profile.', '也可以在「我的」裡找到。')}</span>
       </button>
     </Screen>
@@ -302,7 +302,7 @@ export function Home() {
     <Screen tabs={<StudentTabs active="home" />}>
       <div className="between">
         <div className="rowflex" style={{ gap: 6 }}><Logo s={30} /><b style={{ fontSize: 22, color: 'var(--p)' }}>Re:meal</b></div>
-        <div className="rowflex" style={{ gap: 8 }}><span className="chip">NCCU</span><Globe /><button className="icon-btn" aria-label={t('FAQ', '常見問題')} onClick={() => nav('faq')}><Icon n="help" s={18} /></button><button className="icon-btn" aria-label="Settings" onClick={() => nav('settings')}><Icon n="gear" s={18} /></button></div>
+        <div className="rowflex" style={{ gap: 8 }}><Globe /><button className="icon-btn" aria-label={t('FAQ', '常見問題')} onClick={() => nav('faq')}><Icon n="help" s={18} /></button><button className="icon-btn" aria-label="Settings" onClick={() => nav('settings')}><Icon n="gear" s={18} /></button></div>
       </div>
       {state.booking && state.booking.status === 'expired' && <div className="banner acc tap" style={{ cursor: 'pointer' }} onClick={() => nav('pass')}><Icon n="clock" s={18} /><b className="grow">{t('Pickup missed — your spot was released', '未在期限內取餐，名額已釋出')}</b><span>{t('Details', '查看')} ›</span></div>}
       {done && <div className="banner dark" style={{ cursor: 'pointer' }} onClick={() => nav('pass')}><Icon n="check" s={18} /><b className="grow">{t(`Meal collected at ${done.collectedAt}`, `已於 ${done.collectedAt} 領取餐點`)}</b><span>{t('View record', '查看紀錄')} ›</span></div>}
