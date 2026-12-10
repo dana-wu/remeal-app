@@ -64,7 +64,7 @@ function ListingCard({ l }) {
   const { nav, t, L } = useApp(); const c = counts(l);
   return (
     <Card>
-      <div className="chips"><Pill icon="check">{t('Published', '已發布')}</Pill>{l.isNew && <Pill tone="acc">{t('New', '新')}</Pill>}{l.ended && <Pill tone="gray">{t('Ended', '已結束')}</Pill>}{!l.ended && l.closed && <Pill tone="gray">{t('Booking closed', '已截止預約')}</Pill>}</div>
+      <div className="chips"><Pill icon="check">{t('Published', '已發布')}</Pill>{l.isNew && <Pill tone="acc">{t('New', '新')}</Pill>}{(l.ended || l.over) && <Pill tone="gray">{t('Ended', '已結束')}</Pill>}{!l.ended && !l.over && l.closed && <Pill tone="gray">{t('Booking closed', '已截止預約')}</Pill>}</div>
       <div className="rowflex"><Food k={l.img} h={56} r={12} style={{ width: 56 }} /><div><b>{L(l.event)}</b><div className="muted small">{L(l.meal)} · {t(`Booking closes ${l.bookBy}`, `${l.bookBy} 截止預約`)}</div></div></div>
       <div className="stats"><Stat label={t('Available', '可預約')} value={c.available} /><Stat tone="acc" label={t('Reserved', '已預約')} value={c.reserved} /><Stat tone="blue" label={t('Collected', '已領取')} value={c.collected} /></div>
       <Btn onClick={() => nav('manage', { id: l.id })}>{t('Manage listing', '管理活動')}</Btn>
@@ -74,7 +74,8 @@ function ListingCard({ l }) {
 
 export function Listings() {
   const { state, nav, t, L, dispatch } = useApp(); const mine = myListings(state); const o = state.org || {};
-  const active = mine.filter(l => !l.ended), past = mine.filter(l => l.ended);
+  // a listing moves to Past when the organizer ends it, or on its own once the last pickup window is over
+  const active = mine.filter(l => !l.ended && !l.over), past = mine.filter(l => l.ended || l.over);
   return (
     <Screen tabs={<OrgTabs active="listings" />}>
       <div className="between"><div className="big-title">{t('My listings', '我的活動')}</div><div className="rowflex"><Globe />{state.orgActive && <Btn small kind="soft" icon="plus" onClick={() => nav('newListing')}>{t('New listing', '新增活動')}</Btn>}</div></div>
@@ -269,7 +270,7 @@ function Camera({ onCode }) {
 
 export function Scan({ params = {} }) {
   const { state, nav, t, L, dispatch } = useApp();
-  const mine = myListings(state).filter(l => !l.ended);
+  const mine = myListings(state).filter(l => !l.ended && !l.over);
   const [id, setId] = useState(params.id || (mine[0] && mine[0].id));
   const [code, setCode] = useState(''); const busy = useRef(false);
   const l = state.listings[id];
