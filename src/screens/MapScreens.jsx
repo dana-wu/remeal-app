@@ -10,7 +10,7 @@ function useListingsByPlace(filters) {
   const { state } = useApp();
   const by = {};
   for (const id of state.order) {
-    const l = state.listings[id]; if (l.ended) continue;
+    const l = state.listings[id]; if (l.ended || l.over) continue; // taken down: same rule as Home
     if (filters.veg && !l.veg) continue;
     if (filters.available && counts(l).available === 0) continue;
     const b = place(l.building, l.pin); if (b.custom) continue;

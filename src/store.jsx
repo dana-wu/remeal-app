@@ -36,6 +36,11 @@ const errText = (e, lang) => {
 };
 
 const ms = d => (d ? new Date(d).getTime() : null);
+// A listing is over (taken down) even if the organizer never pressed "End listing" when either
+//  · every portion has been collected, or
+//  · booking has closed and nobody is still due to pick up (no open reservations or waitlist offers).
+// Past the deadline with pickups still pending it stays up, and the organizer can still extend the deadline.
+const isOver = (x, closed) => (x.collected_count || 0) >= x.total || (closed && (x.reserved_count || 0) + (x.offered_count || 0) === 0);
 
 // Turn database rows into the shapes the screens already use
 export function build(db, loc, ui) {
@@ -53,7 +58,7 @@ export function build(db, loc, ui) {
       event: { en: x.event_en, zh: x.event_zh }, meal: { en: x.meal_en, zh: x.meal_zh },
       allergens: { en: x.allergens_en, zh: x.allergens_zh }, storage: { en: x.storage_en, zh: x.storage_zh },
       org: o ? { en: o.name_en, zh: o.name_zh } : { en: '', zh: '' },
-      bookBy: hm(x.book_by), bookByAt: ms(x.book_by), date: ymd(x.book_by), closed: ms(x.book_by) < now,
+      bookBy: hm(x.book_by), bookByAt: ms(x.book_by), date: ymd(x.book_by), closed: ms(x.book_by) < now, over: isOver(x, ms(x.book_by) < now),
       isNew: now - ms(x.created_at) < 30 * 60 * 1000,
       reservedCount: x.reserved_count, collectedCount: x.collected_count, offeredCount: x.offered_count, waitlist: x.waiting_count,
       reservations: mine ? (resByListing[x.id] || []).map(r => ({
@@ -109,6 +114,7 @@ export function StoreProvider({ children }) {
   const [loc, setLoc] = useState(loadLocal);
   const [ui, setUi] = useState({ flash: null, error: null, cancelled: null, leftWait: null });
   const [ready, setReady] = useState(false);
+  const [clock, setClock] = useState(Date.now()); // re-derive "closed" / "over" as time passes, not only on reload
   const [stack, setStack] = useState([{ name: 'splash' }]);
   const authGeneration = useRef(0);
   useEffect(() => saveLocal(loc), [loc]);
@@ -172,14 +178,14 @@ export function StoreProvider({ children }) {
     });
     ch.subscribe();
     // housekeeping (expire missed pickups, move the waitlist, reminders)
-    const tick = () => supabase.rpc('tick').then(() => {}); // builders are lazy: .then() sends the request
+    const tick = () => { setClock(Date.now()); supabase.rpc('tick').then(() => {}); }; // builders are lazy: .then() sends the request
     tick(); const i = setInterval(tick, 30000);
     const onVis = () => { if (!document.hidden) { tick(); refresh(); } };
     document.addEventListener('visibilitychange', onVis);
     return () => { supabase.removeChannel(ch); clearInterval(i); document.removeEventListener('visibilitychange', onVis); };
   }, [db.uid, lang]);
 
-  const state = useMemo(() => build(db, loc, ui), [db, loc, ui]);
+  const state = useMemo(() => build(db, loc, ui), [db, loc, ui, clock]);
   const stateRef = useRef(state); stateRef.current = state;
 
   const dispatch = useCallback(async a => {
