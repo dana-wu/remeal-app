@@ -1,16 +1,88 @@
 // x / y = position on the 2400 × 1644 NCCU campus map images in public/img
 export const MAP_SIZE = { w: 2400, h: 1644 };
+// Buildings an organizer can pick on the map. box = [x1, y1, x2, y2] tap area, given on the 1600-px-wide map and
+// scaled to the 2400-px images. x / y = where the pin points: the middle of the box's top edge, so the pin doesn't hide the building.
+// `short` on the first four keeps the text of listings saved before buildings could be picked.
+const B = (campus, en, zh, pinEn, pinZh, box, extra = {}) => ({ campus, name: { en, zh }, pin: { en: pinEn, zh: pinZh }, box: box.map(n => Math.round(n * 1.5)),
+  x: Math.round((box[0] + box[2]) * 0.75), y: Math.round(box[1] * 1.5) + 4, ...extra });
 export const BUILDINGS = {
-  general: { pin: { en: 'General Bldg', zh: '綜合院館' }, name: { en: 'General Building of Colleges', zh: '綜合院館' }, short: { en: 'General Bldg 270405', zh: '綜合院館 270405' }, campus: 'downhill', x: 723, y: 1095 },
-  commerce: { pin: { en: 'Commerce', zh: '商學院' }, name: { en: 'College of Commerce', zh: '商學院' }, short: { en: 'Commerce Bldg · 1F Lobby', zh: '商學院 1F 大廳' }, campus: 'downhill', x: 1126, y: 935 },
-  siwei: { pin: { en: 'Si Wei Hall', zh: '四維堂' }, name: { en: 'Si Wei Hall', zh: '四維堂' }, short: { en: 'Si Wei Hall · Lobby', zh: '四維堂 大廳' }, campus: 'downhill', x: 1028, y: 1064 },
-  info: { pin: { en: 'Info Bldg', zh: '資訊大樓' }, name: { en: 'Information Building', zh: '資訊大樓' }, short: { en: 'Info Bldg · 1F', zh: '資訊大樓 1F' }, campus: 'downhill', x: 893, y: 899 },
+  // downhill
+  general: B('downhill', 'General Building of Colleges', '綜合院館', 'General Bldg', '綜合院館', [430, 700, 520, 790], { short: { en: 'General Bldg 270405', zh: '綜合院館 270405' } }),
+  commerce: B('downhill', 'College of Commerce', '商學院', 'Commerce', '商學院', [725, 600, 770, 645], { short: { en: 'Commerce Bldg · 1F Lobby', zh: '商學院 1F 大廳' } }),
+  siwei: B('downhill', 'Si Wei Hall', '四維堂', 'Si Wei Hall', '四維堂', [658, 695, 712, 740], { short: { en: 'Si Wei Hall · Lobby', zh: '四維堂 大廳' } }),
+  info: B('downhill', 'Information Building', '資訊大樓', 'Info Bldg', '資訊大樓', [568, 582, 618, 615], { short: { en: 'Info Bldg · 1F', zh: '資訊大樓 1F' } }),
+  yixian: B('downhill', 'Yi Xian Building', '逸仙樓', 'Yi Xian', '逸仙樓', [768, 582, 808, 615]),
+  jhixi: B('downhill', 'Jhi Xi Building', '志希樓', 'Jhi Xi', '志希樓', [685, 582, 722, 615]),
+  guofu: B('downhill', 'Guo Fu Building', '果夫樓', 'Guo Fu', '果夫樓', [628, 582, 668, 615]),
+  jiying: B('downhill', 'Ji Ying Building', '集英樓', 'Ji Ying', '集英樓', [468, 580, 560, 615]),
+  dazhi: B('downhill', 'Da Zhi Building', '大智樓', 'Da Zhi', '大智樓', [400, 582, 465, 612]),
+  daren: B('downhill', 'Da Ren Building', '大仁樓', 'Da Ren', '大仁樓', [400, 624, 465, 650]),
+  dayong: B('downhill', 'Da Yong Building', '大勇樓', 'Da Yong', '大勇樓', [400, 660, 470, 688]),
+  journalism: B('downhill', 'Journalism Building', '新聞館', 'Journalism', '新聞館', [515, 618, 565, 650]),
+  computer: B('downhill', 'Computer Center', '電子計算機中心', 'Computer Ctr', '計中', [570, 617, 650, 645]),
+  research: B('downhill', 'Research Building', '研究大樓', 'Research', '研究大樓', [700, 537, 745, 568]),
+  syuesih: B('downhill', 'Syue Sih Building', '學思樓', 'Syue Sih', '學思樓', [760, 537, 800, 568]),
+  clubs: B('downhill', 'Student Club Center', '樂活館', 'Club Center', '樂活館', [595, 548, 628, 575]),
+  health: B('downhill', 'Health Center', '健康中心', 'Health Ctr', '健康中心', [705, 488, 770, 515]),
+  admin: B('downhill', 'Administration Building', '行政大樓', 'Admin Bldg', '行政大樓', [580, 695, 645, 765]),
+  library: B('downhill', 'Main Library', '中正圖書館', 'Main Library', '中正圖書館', [718, 690, 790, 770]),
+  fengyu: B('downhill', 'Feng Yu Building', '風雩樓', 'Feng Yu', '風雩樓', [655, 740, 720, 775]),
+  romansq: B('downhill', 'Roman Square', '扇形廣場', 'Roman Sq.', '扇形廣場', [505, 662, 575, 690]),
+  gym: B('downhill', 'Gymnasium', '體育館', 'Gym', '體育館', [470, 830, 560, 890]),
+  swim: B('downhill', 'Swimming Pool', '游泳館', 'Pool', '游泳館', [850, 740, 925, 785]),
+  plum: B('downhill', 'Plum Garden', '李園', 'Plum Garden', '李園', [880, 660, 935, 695]),
+  jingtang: B('downhill', 'Jing Tang Building', '井塘樓', 'Jing Tang', '井塘樓', [935, 695, 1000, 735]),
+  socialsci: B('downhill', 'Social Sciences Information Center', '社資中心', 'Social Sci. Ctr', '社資中心', [985, 655, 1140, 695]),
+  dahsian: B('downhill', 'Dah Hsian Library', '達賢圖書館', 'Dah Hsian Lib.', '達賢圖書館', [930, 345, 1000, 410]),
+  ihouse: B('downhill', 'International House (I-House)', '國際學人暨學生會館', 'I-House', '國際會館', [495, 240, 560, 290]),
+  // uphill
+  comm: B('uphill', 'College of Communication', '傳播學院', 'Communication', '傳播學院', [760, 325, 830, 385]),
+  daofan: B('uphill', 'Dao Fan Building', '道藩樓', 'Dao Fan', '道藩樓', [705, 375, 765, 410]),
+  auditorium: B('uphill', 'Art Culture Center Auditorium', '藝文中心大禮堂', 'Auditorium', '大禮堂', [575, 465, 640, 510]),
+  artcenter: B('uphill', 'Art Culture Center', '藝文中心', 'Art Center', '藝文中心', [505, 545, 575, 600]),
+  bainian: B('uphill', 'Bai Nian Building', '百年樓', 'Bai Nian', '百年樓', [715, 495, 790, 540]),
+  jitao: B('uphill', 'Ji Tao Building', '季陶樓', 'Ji Tao', '季陶樓', [660, 555, 730, 595]),
+  intl: B('uphill', 'International Building', '國際大樓', 'Intl Bldg', '國際大樓', [580, 600, 665, 640]),
+  zq9caf: B('uphill', 'Zi Qiang Cafeteria', '自強九舍餐廳', 'Zi Qiang Cafe', '自強餐廳', [520, 770, 610, 810]),
+  incub: B('uphill', 'Research & Innovation-Incubation Center', '研究暨創新育成總中心', 'Incubation Ctr', '育成中心', [910, 700, 990, 800]),
 };
 
-// A listing's pickup place: one of the old BUILDINGS keys (listings made before map pins), or the text the organizer
-// typed plus an optional map pin { campus, x, y }. custom = no spot on the map.
-export const place = (k, pin) => BUILDINGS[k] || { custom: !pin, pin: { en: k, zh: k }, name: { en: k, zh: k }, short: { en: k, zh: k }, ...(pin ? { campus: pin.campus, x: pin.x, y: pin.y } : {}) };
-export const placeKey = (k, pin) => (BUILDINGS[k] || !pin ? k : `${pin.campus}:${pin.x}:${pin.y}:${k}`);
+// The building under a tap on the map (a little slack around each box; the smallest box wins), or null.
+export function buildingAt(campus, x, y, slack = 18) {
+  let best = null, bestArea = Infinity;
+  for (const [k, b] of Object.entries(BUILDINGS)) {
+    if (b.campus !== campus) continue;
+    const [x1, y1, x2, y2] = b.box;
+    if (x < x1 - slack || x > x2 + slack || y < y1 - slack || y > y2 + slack) continue;
+    const area = (x2 - x1) * (y2 - y1); if (area < bestArea) { best = k; bestArea = area; }
+  }
+  return best;
+}
+
+// Floor / room the organizer typed (both optional): "2" → "2F", "260" → "Room 260" / "260 教室".
+const floorTxt = f => { f = (f || '').trim(); return !f ? '' : /^\d+$/.test(f) ? `${f}F` : f; };
+const roomTxt = (r, zh) => { r = (r || '').trim(); return !r ? '' : /^\d+$/.test(r) ? (zh ? `${r} 教室` : `Room ${r}`) : r; };
+export const withDetail = (name, pin) => ({
+  en: [name.en, floorTxt(pin && pin.floor), roomTxt(pin && pin.room, false)].filter(Boolean).join(' · '),
+  zh: [name.zh, floorTxt(pin && pin.floor), roomTxt(pin && pin.room, true)].filter(Boolean).join(' '),
+});
+
+// A listing's pickup place. Three kinds:
+//  · an old BUILDINGS key in `building` (listings made before map pins)
+//  · pin.b = a building picked on the map (+ optional pin.floor / pin.room)
+//  · free text in `building` plus an optional map pin { campus, x, y }. custom = no spot on the map.
+export const place = (k, pin) => {
+  if (BUILDINGS[k]) return { key: k, ...BUILDINGS[k], short: BUILDINGS[k].short || BUILDINGS[k].name };
+  const bk = pin && pin.b && BUILDINGS[pin.b];
+  if (bk) return { key: pin.b, ...bk, short: withDetail(bk.name, pin) };
+  const txt = { en: k, zh: k };
+  const near = pinnedBuilding(pin); // pinned before buildings could be picked: use the building under the pin, keep the typed text
+  if (near) return { key: near, ...BUILDINGS[near], short: withDetail(txt, pin) };
+  return { custom: !pin, pin: txt, name: txt, short: withDetail(txt, pin), ...(pin ? { campus: pin.campus, x: pin.x, y: pin.y } : {}) };
+};
+// Listings at the same building share one pin on the student map.
+export const placeKey = (k, pin) => (BUILDINGS[k] ? k : pin && pin.b && BUILDINGS[pin.b] ? pin.b : pinnedBuilding(pin) || (!pin ? k : `${pin.campus}:${pin.x}:${pin.y}:${k}`));
+function pinnedBuilding(pin) { return pin && !pin.b && pin.campus ? buildingAt(pin.campus, pin.x, pin.y) : null; }
 export const MAP_CENTER = { downhill: { x: 930, y: 1000 }, uphill: { x: 1300, y: 900 } };
 
 // ── time helpers (all times shown in Taiwan time) ──
@@ -43,7 +115,7 @@ export const blankListing = () => {
   const inOneHour = new Date(Date.now() + 60 * 60 * 1000);
   return {
     event: { en: '', zh: '' }, meal: { en: '', zh: '' }, allergens: { en: '', zh: '' }, storage: { en: 'Keep chilled', zh: '冷藏保存' },
-    building: '', pin: null, total: 10, date: ymd(inOneHour), bookBy: hm(inOneHour), img: 'bento', veg: false,
+    building: '', pin: null, floor: '', room: '', total: 10, date: ymd(inOneHour), bookBy: hm(inOneHour), img: 'bento', veg: false,
   };
 };
 

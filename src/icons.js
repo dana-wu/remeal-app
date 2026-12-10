@@ -9,6 +9,8 @@ export const ICONS = {
  "food": "<path d=\"M5 3v8a2 2 0 0 0 4 0V3M7 13v8M18 21V3c-2 1-4 4-4 8h4\"/>",
  "back": "<path d=\"m15 18-6-6 6-6\"/>",
  "right": "<path d=\"m9 18 6-6-6-6\"/>",
+ "arrow": "<path d=\"M5 12h14M13 6l6 6-6 6\"/>",
+ "box": "<path d=\"M3 9h18l-1.6 9.4a2 2 0 0 1-2 1.6H6.6a2 2 0 0 1-2-1.6z\"/><path d=\"M5 9V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2\"/>",
  "down": "<path d=\"m6 9 6 6 6-6\"/>",
  "clock": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>",
  "info": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 11v5M12 8h.01\"/>",

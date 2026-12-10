@@ -238,18 +238,39 @@ export function Verify({ params = {} }) {
   );
 }
 
+// First-time explainer: one account can both pick up and share meals. Steps are plain text (not cards) so they don't
+// look tappable; the only actions are the Q&A link and the button at the bottom.
 export function Rules({ params = {} }) {
-  const { reset, t, dispatch } = useApp();
-  const items = [
-    [t('Reserve or join the waitlist', '預約或加入候補'), t('Choose a meal and check the allergens and pickup location. If it’s full, join the waitlist. You can leave it anytime.', '選擇餐點並確認過敏原與取餐地點。額滿時可以加入候補，隨時都能退出。')],
-    [t('Collect your meal on time', '準時取餐'), t('Show your QR code before the deadline on your pickup pass. Approved accessibility support adds 5 minutes.', '在取餐期限前出示取餐證上的 QR code。通過無障礙認證可多 5 分鐘。')],
-    [t('Cancel freely within 5 minutes', '5 分鐘內可免費取消'), t('After 5 minutes, late cancellations are limited to 2 per semester.', '超過 5 分鐘後，逾時取消每學期最多 2 次。')],
+  const { reset, nav, t, dispatch } = useApp();
+  const sections = [
+    ['food', t('Pick up a meal', '領取餐點'), [
+      [t('Browse & reserve', '瀏覽並預約'), t('Find meals on Home or Map. Check pickup details.', '在「首頁」或「地圖」找餐點，確認取餐資訊。')],
+      [t('Get your pickup QR', '拿到取餐 QR code'), t('After booking, find your pass in My bookings.', '預約後，可以在「我的預約」找到取餐證。')],
+      [t('Arrive, scan & collect', '到場、掃碼、取餐'), t('Arrive before the deadline. Let the host scan your QR.', '在期限前到達，讓主辦方掃你的 QR code。')],
+    ]],
+    ['box', t('Share leftover food', '分享剩餘餐點'), [
+      [t('Add meal details', '填寫餐點資訊'), t('Describe the food you have to share.', '描述你要分享的食物。')],
+      [t('Set pickup details', '設定取餐資訊'), t('Add portions, location and pickup deadline.', '填寫份數、地點和取餐期限。')],
+      [t('Publish, scan & hand over', '發布、掃碼、交付'), t('Let people book. Scan their QR before handing over food.', '讓大家預約，掃過對方的 QR code 再交付餐點。')],
+    ]],
   ];
+  const go = () => { if (params.next === 'eligibility') return reset('eligibility'); dispatch({ type: 'role', role: 'student' }); reset('home'); };
   return (
-    <Screen bottom={<Btn onClick={() => { if (params.next === 'eligibility') return reset('eligibility'); dispatch({ type: 'role', role: 'student' }); reset('home'); }}>{params.next === 'eligibility' ? t('Continue', '繼續') : t('Browse meals', '瀏覽餐點')}</Btn>}>
+    <Screen bottom={<Btn onClick={go}>{t('Got it, get started', '我知道了，開始使用')}<Icon n="arrow" s={20} /></Btn>}>
       <Header title={t('How it works', '使用方式')} />
-      <div className="h2" style={{ fontSize: 24 }}>{t('Before you reserve', '預約前須知')}</div>
-      {items.map(([a, b]) => <Card key={a}><div className="h3">{a}</div><div className="muted">{b}</div></Card>)}
+      <div><div className="big-title">{t('Pick up or share a meal', '領取或分享餐點')}</div>
+        <div className="muted" style={{ fontSize: 17, marginTop: 4 }}>{t('One account. You can do both.', '同一個帳號，兩種都能做。')}</div></div>
+      {sections.map(([ic, title, steps], i) => (
+        <section key={ic} className={'how' + (i ? ' how-sep' : '')}>
+          <div className="how-head"><Icon n={ic} s={32} w={1.8} />{title}</div>
+          <ol className="steps">{steps.map(([a, b], j) => (
+            <li key={a}><span className="step-n">{j + 1}</span><div><div className="h3">{a}</div><div className="muted">{b}</div></div></li>))}
+          </ol>
+        </section>))}
+      <button className="how-qa" onClick={() => nav('faq')}>
+        <b>{t('Have questions? View Q&A', '有問題嗎？查看常見問題')}<Icon n="arrow" s={18} /></b>
+        <span className="muted small">{t('Also available in Settings.', '也可以在「設定」裡找到。')}</span>
+      </button>
     </Screen>
   );
 }
