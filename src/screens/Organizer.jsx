@@ -21,14 +21,18 @@ const toPayload = v => { const e = fill(v.event), m = fill(v.meal), a = allergen
 // Quick-pick allergens / foods some students don't eat. The form keeps the picks (v.picks, indexes) apart from the typed "other"
 // text (v.allergens); on save both become one allergens text per language, joined with " · ".
 const ALLERGENS = [['Beef', '牛肉'], ['Pork', '豬肉'], ['Seafood', '海鮮'], ['Egg', '蛋'], ['Dairy', '奶製品'], ['Peanut', '花生']];
-const splitList = s => (s || '').split(/\s*[·・、,，;；]\s*/).map(x => x.trim()).filter(Boolean);
+// Typed items are separated by commas (either width), 、, ; or ·. A space separates them too, but only in text with no Latin
+// letters, so "芝麻 芒果" is two items and "sesame oil" stays one.
+const splitList = s => (s || '').split(/\s*[·・、,，;；]\s*/).map(x => x.trim()).filter(Boolean)
+  .flatMap(x => (/[A-Za-z]/.test(x) ? [x.replace(/\s+/g, ' ')] : x.split(/\s+/)));
 const chipIndex = tok => ALLERGENS.findIndex(([en, zh]) => tok.toLowerCase() === en.toLowerCase() || tok === zh);
 const allergenText = v => { const o = fill(v.allergens), picks = [...(v.picks || [])].sort((a, b) => a - b);
-  const join = (i, other) => [...picks.map(k => ALLERGENS[k][i]), ...(other ? [other] : [])].join(' · ');
+  const join = (i, other) => { const typed = splitList(other).filter(tok => !picks.includes(chipIndex(tok)));
+    return [...new Set([...picks.map(k => ALLERGENS[k][i]), ...typed])].join(' · '); };
   return { en: join(0, o.en), zh: join(1, o.zh) }; };
-// A saved listing's text back into picks + the rest, for editing.
-const splitAllergens = a => { const picks = new Set(); const rest = s => splitList(s).filter(tok => { const i = chipIndex(tok); if (i < 0) return true; picks.add(i); return false; }).join(' · ');
-  const allergens = { en: rest(a.en), zh: rest(a.zh) }; return { picks: [...picks], allergens }; };
+// A saved listing's text back into picks + the rest (comma-separated, as the hint asks), for editing.
+const splitAllergens = a => { const picks = new Set(); const rest = (s, sep) => splitList(s).filter(tok => { const i = chipIndex(tok); if (i < 0) return true; picks.add(i); return false; }).join(sep);
+  const allergens = { en: rest(a.en, ', '), zh: rest(a.zh, '，') }; return { picks: [...picks], allergens }; };
 // Keep only digits. With 注音 on, the number-row keys type ㄅㄉˇˋㄓˊ˙ㄚㄞㄢ, so map those (and full-width ０-９) back to 1-0.
 const ZHUYIN_ROW = 'ㄅㄉˇˋㄓˊ˙ㄚㄞㄢ';
 const digits = s => s.replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0))
@@ -179,7 +183,7 @@ function ListingForm({ v, set }) {
       <div className="field">{t('Allergens / contains', '過敏原／含有食材')}
         <div className="chips">{ALLERGENS.map(([en, zh], i) => { const picks = v.picks || [], on = picks.includes(i);
           return <button key={en} type="button" aria-pressed={on} className={'chip' + (on ? ' on' : '')} onClick={() => set({ ...v, picks: on ? picks.filter(k => k !== i) : [...picks, i] })}>{on && <Icon n="check" s={14} />}{t(en, zh)}</button>; })}</div>
-        <input value={tx('allergens')} onChange={e => setTx('allergens', e.target.value)} aria-label={t('Other allergens', '其他過敏原')} placeholder={t('Others, e.g. Sesame', '其他，例：芝麻')} /></div>
+        <input value={tx('allergens')} onChange={e => setTx('allergens', e.target.value)} aria-label={t('Other allergens', '其他過敏原')} placeholder={t('Others, e.g. Sesame, Mango', '其他，例：芝麻，芒果')} /></div>
       <label className="field">{t('Storage', '保存方式')}<input value={tx('storage')} onChange={e => setTx('storage', e.target.value)} /></label>
       <label className="rowflex small"><Toggle on={v.veg} onChange={() => set({ ...v, veg: !v.veg })} />{t('Vegetarian', '素食')}</label></Card>
   </>;
