@@ -15,9 +15,20 @@ const pickupPin = v => { if (!v.pin) return null; const { campus, x, y, b } = v.
   return { campus, x, y, ...(b ? { b } : {}), ...(floor ? { floor } : {}), ...(room ? { room } : {}) }; };
 // `building` keeps a readable text too (emails, older app versions): the full Chinese text for a picked building, else what the organizer typed.
 const pickupText = v => { const pin = pickupPin(v); return pin && pin.b ? place('', pin).short.zh : v.building.trim(); };
-const toPayload = v => { const e = fill(v.event), m = fill(v.meal), a = fill(v.allergens), st = fill(v.storage);
+const toPayload = v => { const e = fill(v.event), m = fill(v.meal), a = allergenText(v), st = fill(v.storage);
   return { event_en: e.en, event_zh: e.zh, meal_en: m.en, meal_zh: m.zh, allergens_en: a.en, allergens_zh: a.zh, storage_en: st.en, storage_zh: st.zh,
     building: pickupText(v), pin: pickupPin(v), total: +v.total, book_by: tpe(v.date, v.bookBy).toISOString(), img: v.img, veg: v.veg }; };
+// Quick-pick allergens / foods some students don't eat. The form keeps the picks (v.picks, indexes) apart from the typed "other"
+// text (v.allergens); on save both become one allergens text per language, joined with " · ".
+const ALLERGENS = [['Beef', '牛肉'], ['Pork', '豬肉'], ['Seafood', '海鮮'], ['Egg', '蛋'], ['Dairy', '奶製品'], ['Peanut', '花生']];
+const splitList = s => (s || '').split(/\s*[·・、,，;；]\s*/).map(x => x.trim()).filter(Boolean);
+const chipIndex = tok => ALLERGENS.findIndex(([en, zh]) => tok.toLowerCase() === en.toLowerCase() || tok === zh);
+const allergenText = v => { const o = fill(v.allergens), picks = [...(v.picks || [])].sort((a, b) => a - b);
+  const join = (i, other) => [...picks.map(k => ALLERGENS[k][i]), ...(other ? [other] : [])].join(' · ');
+  return { en: join(0, o.en), zh: join(1, o.zh) }; };
+// A saved listing's text back into picks + the rest, for editing.
+const splitAllergens = a => { const picks = new Set(); const rest = s => splitList(s).filter(tok => { const i = chipIndex(tok); if (i < 0) return true; picks.add(i); return false; }).join(' · ');
+  const allergens = { en: rest(a.en), zh: rest(a.zh) }; return { picks: [...picks], allergens }; };
 // Keep only digits. With 注音 on, the number-row keys type ㄅㄉˇˋㄓˊ˙ㄚㄞㄢ, so map those (and full-width ０-９) back to 1-0.
 const ZHUYIN_ROW = 'ㄅㄉˇˋㄓˊ˙ㄚㄞㄢ';
 const digits = s => s.replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xFEE0))
@@ -165,7 +176,10 @@ function ListingForm({ v, set }) {
         <Btn small kind="secondary" onClick={() => set({ ...v, total: Math.max(1, (+v.total || 0) - 1) })}>−</Btn>
         <input type="text" inputMode="numeric" aria-label={t('Portions', '份數')} style={{ textAlign: 'center' }} value={v.total} onChange={e => set({ ...v, total: digits(e.target.value) })} onCompositionEnd={e => set({ ...v, total: digits(e.target.value) })} placeholder="10" />
         <Btn small kind="secondary" onClick={() => set({ ...v, total: Math.min(9999, (+v.total || 0) + 1) })}>+</Btn></div></div>
-      <label className="field">{t('Allergens', '過敏原')}<input value={tx('allergens')} onChange={e => setTx('allergens', e.target.value)} placeholder={t('e.g. Egg · Milk', '例：蛋 · 牛奶')} /></label>
+      <div className="field">{t('Allergens / contains', '過敏原／含有食材')}
+        <div className="chips">{ALLERGENS.map(([en, zh], i) => { const picks = v.picks || [], on = picks.includes(i);
+          return <button key={en} type="button" aria-pressed={on} className={'chip' + (on ? ' on' : '')} onClick={() => set({ ...v, picks: on ? picks.filter(k => k !== i) : [...picks, i] })}>{on && <Icon n="check" s={14} />}{t(en, zh)}</button>; })}</div>
+        <input value={tx('allergens')} onChange={e => setTx('allergens', e.target.value)} aria-label={t('Other allergens', '其他過敏原')} placeholder={t('Others, e.g. Sesame', '其他，例：芝麻')} /></div>
       <label className="field">{t('Storage', '保存方式')}<input value={tx('storage')} onChange={e => setTx('storage', e.target.value)} /></label>
       <label className="rowflex small"><Toggle on={v.veg} onChange={() => set({ ...v, veg: !v.veg })} />{t('Vegetarian', '素食')}</label></Card>
   </>;
@@ -230,7 +244,7 @@ export function EditListing({ params }) {
   const { state, back, t, L, dispatch } = useApp(); const l = state.listings[params.id]; const c = counts(l);
   const old = BUILDINGS[l.building]; // listings made before map pins: the building key becomes a picked building
   const pin = old ? { campus: old.campus, x: old.x, y: old.y, b: l.building } : l.pin;
-  const [v, setV] = useState({ event: l.event, meal: l.meal, allergens: l.allergens, storage: l.storage, date: l.date,
+  const [v, setV] = useState({ event: l.event, meal: l.meal, ...splitAllergens(l.allergens), storage: l.storage, date: l.date,
     building: pin && pin.b ? '' : l.building, pin, floor: (pin && pin.floor) || '', room: (pin && pin.room) || '', bookBy: l.bookBy, total: l.total, img: l.img, veg: l.veg });
   const min = c.reserved + c.collected + c.offered;
   const save = async () => { const e = pickupError(v, t) || (!(+v.total >= 1) ? t('Enter how many portions (at least 1).', '請填寫份數（至少 1 份）。') : null);
