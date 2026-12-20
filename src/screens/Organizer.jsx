@@ -183,7 +183,7 @@ function ListingForm({ v, set }) {
       <div className="field">{t('Allergens / contains', '過敏原／含有食材')}
         <div className="chips">{ALLERGENS.map(([en, zh], i) => { const picks = v.picks || [], on = picks.includes(i);
           return <button key={en} type="button" aria-pressed={on} className={'chip' + (on ? ' on' : '')} onClick={() => set({ ...v, picks: on ? picks.filter(k => k !== i) : [...picks, i] })}>{on && <Icon n="check" s={14} />}{t(en, zh)}</button>; })}</div>
-        <input value={tx('allergens')} onChange={e => setTx('allergens', e.target.value)} aria-label={t('Other allergens', '其他過敏原')} placeholder={t('Others, separated by commas, e.g. Sesame, Mango', '其他，用逗號隔開，例：芝麻，芒果')} /></div>
+        <input value={tx('allergens')} onChange={e => setTx('allergens', e.target.value)} aria-label={t('Other allergens', '其他過敏原')} placeholder={t('Others, e.g. Sesame, Mango', '其他，例：芝麻，芒果')} /></div>
       <label className="field">{t('Storage', '保存方式')}<input value={tx('storage')} onChange={e => setTx('storage', e.target.value)} /></label>
       <label className="rowflex small"><Toggle on={v.veg} onChange={() => set({ ...v, veg: !v.veg })} />{t('Vegetarian', '素食')}</label></Card>
   </>;
