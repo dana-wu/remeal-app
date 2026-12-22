@@ -3,6 +3,7 @@ import { useApp, counts } from '../store.jsx';
 import { BUILDINGS, place, buildingAt, PHOTOS, blankListing, tpe, MAP_CENTER } from '../data.js';
 import PanMap from '../PanMap.jsx';
 import { supabase } from '../supabase.js';
+import { useScanner, forgetScan } from '../scanner.js';
 import { NotificationList } from './StudentMore.jsx';
 import { Screen, Header, Btn, Card, Pill, Icon, Food, Globe, OrgTabs, StatusBar, Row, Banner, Toggle, Segmented, Section, Stat, KV } from '../ui.jsx';
 
@@ -286,42 +287,54 @@ function Camera({ onCode }) {
   </>;
 }
 
+// Checks a code in and opens the result. A USB scanner works on every screen that uses this, without pressing anything.
+function useCheckIn(id, open) {
+  const { state, dispatch, t } = useApp(); const busy = useRef(false);
+  const handle = async (raw, method) => {
+    if (busy.current || !raw.trim()) return; busy.current = true;
+    const before = counts(state.listings[id]);
+    const r = await dispatch({ type: 'checkIn', listingId: id, code: raw, method });
+    busy.current = false;
+    if (r.error) return forgetScan();
+    open('scanResult', { ...r.data, id, before, code: raw });
+  };
+  useScanner(code => {
+    if (!state.listings[id]) return;
+    if (busy.current) { forgetScan(); dispatch({ type: 'error', msg: t('Still checking in the last person. Please scan again.', '上一位還在核銷中，請再掃一次。') }); return; }
+    handle(code, 'scan');
+  });
+  return handle;
+}
+
 export function Scan({ params = {} }) {
-  const { state, nav, t, L, dispatch } = useApp();
+  const { state, nav, t, L } = useApp();
   const mine = myListings(state).filter(l => !l.ended && !l.over);
   const [id, setId] = useState(params.id || (mine[0] && mine[0].id));
-  const [code, setCode] = useState(''); const busy = useRef(false);
+  const [code, setCode] = useState(''); const checkIn = useCheckIn(id, nav);
   const l = state.listings[id];
   if (!l) return <Screen tabs={<OrgTabs active="scan" />}><div className="big-title">{t('Scan pickup code', '掃描取餐碼')}</div><Card><div className="muted">{t('No active listing to scan for.', '沒有進行中的活動。')}</div></Card></Screen>;
   const c = counts(l);
-  const handle = async (raw, method) => {
-    if (busy.current || !raw.trim()) return; busy.current = true;
-    const before = counts(l);
-    const r = await dispatch({ type: 'checkIn', listingId: id, code: raw, method });
-    busy.current = false;
-    if (r.error) return;
-    nav('scanResult', { ...r.data, id, before, code: raw });
-  };
   return (
     <Screen tabs={<OrgTabs active="scan" />}>
       <div className="between"><div className="big-title">{t('Scan pickup code', '掃描取餐碼')}</div><Globe /></div>
-      {mine.length > 1 ? <select className="search" value={id} onChange={e => setId(e.target.value)}>{mine.map(x => <option key={x.id} value={x.id}>{L(x.event)}</option>)}</select>
+      {mine.length > 1 ? <select className="search" value={id} onChange={e => { setId(e.target.value); e.target.blur(); }}>{mine.map(x => <option key={x.id} value={x.id}>{L(x.event)}</option>)}</select>
         : <div className="muted">{L(l.event)} · {t(`${c.reserved} awaiting pickup`, `${c.reserved} 人待取餐`)}</div>}
       <div className="viewfinder" aria-label="Scan">
-        <Camera onCode={text => handle(text, 'scan')} />
+        <Camera onCode={text => checkIn(text, 'scan')} />
         <div className="overlay" style={{ position: 'relative', width: 180, height: 180 }}>{['tl', 'tr', 'bl', 'br'].map(k => <span key={k} style={{ position: 'absolute', width: 36, height: 36, border: '4px solid #fff', borderRadius: 6, [k[0] === 't' ? 'top' : 'bottom']: 0, [k[1] === 'l' ? 'left' : 'right']: 0, [k[0] === 't' ? 'borderBottom' : 'borderTop']: 0, [k[1] === 'l' ? 'borderRight' : 'borderLeft']: 0 }} />)}<div className="scanline" /></div>
         <div className="overlay" style={{ position: 'absolute', bottom: 16 }}>{c.reserved ? t('Point the camera at the student’s QR code', '將鏡頭對準學生的 QR code') : t('Everyone has collected their meal', '所有人都已領取')}</div>
       </div>
       <Card><div className="h3">{t('Can’t scan? Enter the backup code', '無法掃描？輸入備用取餐碼')}</div>
-        <label className="field">{t('Backup pickup code (or last 4 digits)', '備用取餐碼（或末 4 碼）')}<input value={code} onChange={e => setCode(e.target.value)} placeholder="RM-2611-0472" /></label>
-        <Btn disabled={!code.trim()} onClick={() => handle(code, 'code')}>{t('Confirm pickup', '確認取餐')}</Btn></Card>
+        <label className="field">{t('Backup pickup code (or last 4 digits)', '備用取餐碼（或末 4 碼）')}<input value={code} onChange={e => setCode(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) checkIn(code, 'code'); }} placeholder="RM-2611-0472" /></label>
+        <Btn disabled={!code.trim()} onClick={() => checkIn(code, 'code')}>{t('Confirm pickup', '確認取餐')}</Btn></Card>
       <Btn kind="secondary" icon="list" onClick={() => nav('listMode', { id })}>{t('List mode', '名單模式')}</Btn>
     </Screen>
   );
 }
 
 export function ScanResult({ params }) {
-  const { state, nav, back, t, L } = useApp(); const l = state.listings[params.id];
+  const { state, nav, replace, back, t, L } = useApp(); const l = state.listings[params.id];
+  useCheckIn(params.id, replace); // the next person can be scanned straight from here
   const r = params.res ? { name: params.res.name_snapshot, code: params.res.code, time: params.res.collected_at ? new Date(params.res.collected_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Taipei' }) : null } : null;
   const after = counts(l); const before = params.before;
   if (params.kind === 'ok') return (
